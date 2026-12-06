@@ -94,6 +94,98 @@ class Coupon extends \Opencart\System\Engine\Model {
 	}
 
 	/**
+	 * Get Coupon Message
+	 *
+	 * ELC: customer-facing result of applying a coupon code. getCoupon() only says
+	 * yes or no; this works out why a code was refused (expired, below the
+	 * minimum order, limit reached...) so the shopper is told what to do next.
+	 *
+	 * @param string $code
+	 *
+	 * @return array<string, string> ['success' => message] or ['error' => message]
+	 *
+	 * @example
+	 *
+	 * $this->load->model('marketing/coupon');
+	 *
+	 * $result = $this->model_marketing_coupon->getCouponMessage($code);
+	 */
+	public function getCouponMessage(string $code): array {
+		$this->load->language('extension/opencart/checkout/coupon', 'coupon_message');
+
+		$text = fn (string $key, ...$args): string => vsprintf($this->language->get('coupon_message_' . $key), $args);
+
+		$code = trim($code);
+
+		if ($code === '') {
+			return ['error' => $text('error_empty')];
+		}
+
+		$label = htmlspecialchars(oc_strtoupper($code), ENT_QUOTES, 'UTF-8');
+
+		if (!$this->config->get('total_coupon_status')) {
+			return ['error' => $text('error_status')];
+		}
+
+		$coupon_info = $this->getCoupon($code);
+
+		if ($coupon_info) {
+			$currency = $this->session->data['currency'] ?? $this->config->get('config_currency');
+
+			if ($coupon_info['type'] == 'P') {
+				$offer = $text('text_percent', rtrim(rtrim(number_format((float)$coupon_info['discount'], 2, '.', ''), '0'), '.'));
+			} else {
+				$offer = $text('text_fixed', $this->currency->format((float)$coupon_info['discount'], $currency));
+			}
+
+			if ($coupon_info['shipping']) {
+				$offer = (float)$coupon_info['discount'] > 0 ? $text('text_plus_shipping', $offer) : $text('text_shipping');
+			}
+
+			return ['success' => $text('text_success', $label, $offer)];
+		}
+
+		// Refused: find the first rule it failed, in the same order getCoupon() checks them
+		$coupon_info = $this->getCouponByCode($code);
+
+		if (!$coupon_info) {
+			return ['error' => $text('error_invalid', $label)];
+		}
+
+		$now = time();
+
+		if ($coupon_info['date_start'] != '0000-00-00' && strtotime($coupon_info['date_start']) >= $now) {
+			return ['error' => $text('error_not_started', $label, date('j M Y', strtotime($coupon_info['date_start'])))];
+		}
+
+		if ($coupon_info['date_end'] != '0000-00-00' && strtotime($coupon_info['date_end']) <= $now) {
+			return ['error' => $text('error_expired', $label)];
+		}
+
+		$sub_total = $this->cart->getSubTotal();
+
+		if ($coupon_info['total'] > $sub_total) {
+			$currency = $this->session->data['currency'] ?? $this->config->get('config_currency');
+
+			return ['error' => $text('error_minimum', $label, $this->currency->format((float)$coupon_info['total'], $currency), $this->currency->format((float)$coupon_info['total'] - $sub_total, $currency))];
+		}
+
+		if ($coupon_info['uses_total'] > 0 && $this->getTotalHistories((string)$coupon_info['coupon_id']) >= $coupon_info['uses_total']) {
+			return ['error' => $text('error_limit', $label)];
+		}
+
+		if ($coupon_info['logged'] && !$this->customer->getId()) {
+			return ['error' => $text('error_login', $label)];
+		}
+
+		if ($this->customer->getId() && $coupon_info['uses_customer'] > 0 && $this->getTotalHistoriesByCustomerId((int)$coupon_info['coupon_id'], $this->customer->getId()) >= $coupon_info['uses_customer']) {
+			return ['error' => $text('error_used', $label)];
+		}
+
+		return ['error' => $text('error_product', $label)];
+	}
+
+	/**
 	 * Get Coupon By Code
 	 *
 	 * @param string $code

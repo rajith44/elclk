@@ -133,20 +133,20 @@ class Cart extends \Opencart\System\Engine\Controller
                 $state = $this->model_extension_ajax_quick_checkout_ajax_quick_checkout_store->getState();
                 $coupon = $data['data']['coupon'];
 
+                // ELC: the old code loaded total/coupon, which has no error_coupon or text_success
+                // key, so shoppers saw the raw key names. The model now gives a clear reason.
                 $this->load->model('marketing/coupon');
-                $this->load->language('extension/opencart/total/coupon');
-                $coupon_info = $this->model_marketing_coupon->getCoupon($coupon);
-
+                $result = $this->model_marketing_coupon->getCouponMessage((string)$coupon);
 
                 if (empty($data['data']['coupon'])) {
-                    $state['notifications']['cart']['error_coupon'] = $this->language->get('error_coupon');
+                    $state['notifications']['cart']['error_coupon'] = $result['error'];
 
                     $state['session']['coupon'] = "";
-                } elseif ($coupon_info) {
-                    $state['session']['coupon'] = $coupon;
-                    $state['notifications']['cart']['success_coupon'] = $this->language->get('text_success');
+                } elseif (isset($result['success'])) {
+                    $state['session']['coupon'] = trim($coupon);
+                    $state['notifications']['cart']['success_coupon'] = $result['success'];
                 } else {
-                    $state['notifications']['cart']['error_coupon'] = $this->language->get('error_coupon');
+                    $state['notifications']['cart']['error_coupon'] = $result['error'];
                 }
 
                 if (!isset($state['session']['coupon'])) {

@@ -47,20 +47,19 @@ class Coupon extends \Opencart\System\Engine\Controller {
 			$coupon = '';
 		}
 
-		if (!$this->config->get('total_coupon_status')) {
-			$json['error'] = $this->language->get('error_status');
-		}
-
+		// ELC: say why a code was refused (expired, minimum order, limit reached...)
 		$this->load->model('marketing/coupon');
 
-		$coupon_info = $this->model_marketing_coupon->getCoupon($coupon);
+		$result = $this->model_marketing_coupon->getCouponMessage((string)$coupon);
 
-		if (!$coupon_info) {
-			$json['error'] = $this->language->get('error_coupon');
+		if (isset($result['error'])) {
+			$json['error'] = $result['error'];
 		}
 
 		if (!$json) {
-			$json['success'] = $this->language->get('text_success');
+			$json['success'] = $result['success'];
+
+			$coupon = trim((string)$coupon);
 
 			$this->session->data['coupon'] = $coupon;
 
