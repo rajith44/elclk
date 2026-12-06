@@ -19,7 +19,7 @@ $_['session_autostart'] = false;
 $_['session_engine']    = 'db'; // db or file
 
 // Error
-$_['error_display']     = true;
+$_['error_display']     = false; // ELC: logged, never printed
 
 // Actions
 $_['action_pre_action'] = [

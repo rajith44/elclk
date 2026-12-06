@@ -83,6 +83,8 @@ Several changes live in core paths instead of `extension/`, so an OpenCart point
 - `admin/controller/common/column_left.php` — POS sync menu entry
 - `admin/controller/catalog/sync.php` + `admin/model/catalog/sync.php` — the POS sync feature
 - `system/framework.php` — the error handler honours `@`/`error_reporting()` and, with error display off, only logs notices/warnings instead of redirecting the whole page to `error.html` (a libpng warning while resizing a PNG was taking down category/search pages on the live site)
+- `system/config/default.php` + `system/config/admin.php` — `error_display` is `false`: the framework handler runs before `startup/error` applies the admin setting, so anything raised early (e.g. by a startup) was printed into pages and AJAX JSON
+- `system/library/cart/cart.php` — casts `option` / `variant` / `override` to string before `json_decode()`; products migrated from the old site have `variant = NULL`, and the PHP 8.1 deprecation was being printed into the add-to-cart JSON
 - `catalog/controller/startup/seo_url.php` — trims slashes off `_route_` (the ausdev server passes `/en-gb/...`, which 404s every SEO URL without this)
 
 When adding new functionality, prefer an `extension/` module with `oc_event` hooks over another core edit.

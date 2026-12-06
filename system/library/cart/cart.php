@@ -90,10 +90,10 @@ class Cart {
 
 					$option_data = [];
 
-					$product_options = (array)json_decode($cart['option'], true);
+					$product_options = (array)json_decode((string)$cart['option'], true);
 
 					// Merge variant code with options
-					$variant = json_decode($product_query->row['variant'], true);
+					$variant = json_decode((string)$product_query->row['variant'], true);
 
 					if ($variant) {
 						foreach ($variant as $key => $value) {
@@ -286,7 +286,7 @@ class Cart {
 
 					// Use with order editor and subscriptions
 					if ($cart['override']) {
-						$override = json_decode($cart['override']);
+						$override = json_decode((string)$cart['override']);
 					} else {
 						$override = [];
 					}
