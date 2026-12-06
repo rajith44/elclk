@@ -29,6 +29,11 @@ class Error extends \Opencart\System\Engine\Controller {
 	 * @return bool
 	 */
 	public function error(int $code, string $message, string $file, int $line): bool {
+		// Respect the @ operator and the error_reporting level
+		if (!(error_reporting() & $code)) {
+			return false;
+		}
+
 		switch ($code) {
 			case E_NOTICE:
 			case E_USER_NOTICE:
@@ -53,10 +58,14 @@ class Error extends \Opencart\System\Engine\Controller {
 
 		if ($this->config->get('config_error_display')) {
 			echo '<b>' . $error . '</b>: ' . $message . ' in <b>' . $file . '</b> on line <b>' . $line . '</b>';
-		} else {
+		} elseif ($error == 'Fatal Error') {
 			header('Location: ' . $this->config->get('error_page'));
 			exit();
 		}
+
+		// With error display off, notices/warnings/deprecations are only logged:
+		// redirecting the whole page to error.html for one (e.g. a libpng colour
+		// profile warning while resizing a product image) takes pages down
 
 		return true;
 	}

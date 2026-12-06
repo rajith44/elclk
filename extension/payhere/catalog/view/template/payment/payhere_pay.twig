@@ -87,9 +87,9 @@
           })();
           </script>
         {% else %}
-          <form action="{{ action }}" method="post" class="card shadow-sm">
+          <form id="payhere-form" action="{{ action }}" method="post" class="card shadow-sm">
             <div class="card-body">
-              <p class="mb-4 text-muted text-center">{{ text_total }}</p>
+              <p class="mb-4 text-muted text-center">{{ text_redirect }}</p>
               <input type="hidden" name="merchant_id" value="{{ merchant_id }}"/>
               <input type="hidden" name="return_url" value="{{ return_url }}"/>
               <input type="hidden" name="cancel_url" value="{{ cancel_url }}"/>
@@ -143,6 +143,10 @@
               </div>
             </div>
           </form>
+          <script>
+          // Go straight to PayHere; the button stays as a fallback if the submit is blocked
+          document.getElementById('payhere-form').submit();
+          </script>
         {% endif %}
       {% else %}
         <a href="{{ cancel_url }}" class="btn btn-secondary mt-4">{{ button_back }}</a>

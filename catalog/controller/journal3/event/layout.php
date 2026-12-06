@@ -55,7 +55,7 @@ class ControllerJournal3EventLayout extends Controller {
 
 			if ($route == 'product/category' && isset($this->request->get['path'])) {
 				$path = explode('_', (string)$this->request->get['path']);
-				$category_id = end($path);
+				$category_id = (int)end($path);
 
 				$this->load->model('catalog/category');
 
@@ -71,7 +71,7 @@ class ControllerJournal3EventLayout extends Controller {
 			}
 
 			if ($route == 'product/product' && isset($this->request->get['product_id'])) {
-				$product_id = $this->request->get['product_id'];
+				$product_id = (int)$this->request->get['product_id'];
 
 				$this->load->model('catalog/product');
 
@@ -87,7 +87,7 @@ class ControllerJournal3EventLayout extends Controller {
 			}
 
 			if ($route == 'product/manufacturer' . JOURNAL3_ROUTE_SEPARATOR . 'info' && isset($this->request->get['manufacturer_id'])) {
-				$manufacturer_id = $this->request->get['manufacturer_id'];
+				$manufacturer_id = (int)$this->request->get['manufacturer_id'];
 
 				if (version_compare(VERSION, '4', '>=') || defined('JOURNAL3_OLD_OC3039')) {
 					$this->load->model('catalog/manufacturer');
@@ -101,7 +101,7 @@ class ControllerJournal3EventLayout extends Controller {
 			}
 
 			if ($route == 'information/information' && isset($this->request->get['information_id'])) {
-				$information_id = $this->request->get['information_id'];
+				$information_id = (int)$this->request->get['information_id'];
 
 				$this->load->model('catalog/information');
 

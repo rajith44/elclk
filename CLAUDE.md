@@ -82,12 +82,14 @@ Several changes live in core paths instead of `extension/`, so an OpenCart point
 - `admin/controller/common/filemanager.php` — watermark hooks
 - `admin/controller/common/column_left.php` — POS sync menu entry
 - `admin/controller/catalog/sync.php` + `admin/model/catalog/sync.php` — the POS sync feature
+- `system/framework.php` — the error handler honours `@`/`error_reporting()` and, with error display off, only logs notices/warnings instead of redirecting the whole page to `error.html` (a libpng warning while resizing a PNG was taking down category/search pages on the live site)
+- `catalog/controller/startup/seo_url.php` — trims slashes off `_route_` (the ausdev server passes `/en-gb/...`, which 404s every SEO URL without this)
 
 When adding new functionality, prefer an `extension/` module with `oc_event` hooks over another core edit.
 
 ## Known issues worth fixing
 
-- **PayHere callback fails open.** In [extension/payhere/catalog/controller/payment/payhere.php](extension/payhere/catalog/controller/payment/payhere.php), `$verified` is initialised to `true` and signature validation is wrapped in `if ($secret)`. With a blank merchant secret, any unauthenticated POST to the callback marks an order paid. Should default to `false` and reject when unconfigured.
+- **PayHere callback (fixed).** [payhere.php](extension/payhere/catalog/controller/payment/payhere.php) now rejects by default: no secret means every callback is refused, and success needs a matching md5sig, merchant ID and amount. Its route `extension/payhere/payment/payhere.callback` must stay in the store selector's `$ignore` list, because PayHere's server posts without a region cookie and would otherwise be redirected to the gateway, leaving paid orders unconfirmed.
 - **Hardcoded token in POS sync.** [admin/controller/catalog/sync.php](admin/controller/catalog/sync.php) inlines a Bearer JWT — and it is the well-known jwt.io demo token, so the sync is not really authenticating. Every other extension correctly stores credentials in `oc_setting`; this should too.
 - **`courier_service` and `next_day_trishaw_delivery_rate` are the same extension twice.** Diffing them with names normalised yields zero substantive delta across ~770 lines, identical schemas, identical seed rates. Any fix to one must be mirrored to the other until they are merged into one rate-table-driven extension.
 - **Tracked files that shouldn't be.** `system/storage/logs/error.log` (live errors with full server paths), `DB/elc.zip` (a 44MB SQL dump), and ~10 extension build `.zip`s are committed. `.gitignore` covers only `system/storage/cache/` and `image/`.

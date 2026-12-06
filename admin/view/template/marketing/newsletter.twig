@@ -48,7 +48,7 @@
                     <td class="text-start">{{ campaign.date_sent }}</td>
                     <td class="text-end">
                       <a href="{{ campaign.edit }}" data-bs-toggle="tooltip" title="{{ button_edit }}" class="btn btn-primary"><i class="fa-solid fa-pencil"></i></a>
-                      <button type="button" id="btn-send-{{ campaign.campaign_id }}" onclick="sendCampaign({{ campaign.campaign_id }})" data-bs-toggle="tooltip" title="{{ button_send }}" class="btn btn-success"><i class="fa-solid fa-envelope"></i></button>
+                      <button type="button" id="btn-send-{{ campaign.campaign_id }}" onclick="sendCampaign({{ campaign.campaign_id }}, '{% if campaign.pending %}resume{% elseif campaign.date_sent %}resend{% else %}send{% endif %}')" data-bs-toggle="tooltip" title="{{ button_send }}" class="btn btn-success"><i class="fa-solid fa-envelope"></i></button>
                       <button type="button" onclick="deleteCampaign({{ campaign.campaign_id }})" data-bs-toggle="tooltip" title="{{ button_delete }}" class="btn btn-danger"><i class="fa-solid fa-trash-can"></i></button>
                     </td>
                   </tr>
@@ -72,7 +72,7 @@
             <thead>
               <tr>
                 <td class="text-start">{{ column_email }}</td>
-                <td class="text-start">{{ column_name }}</td>
+                <td class="text-start">{{ column_subscriber_name }}</td>
                 <td class="text-center">{{ column_status }}</td>
                 <td class="text-start">{{ column_date_added }}</td>
                 <td class="text-end">{{ column_action }}</td>
@@ -110,17 +110,31 @@
   </div>
 </div>
 <script>
-function sendCampaign(campaign_id) {
-  if (confirm('{{ text_confirm_send }}')) {
-    var $btn = $('#btn-send-' + campaign_id);
-    var originalHtml = $btn.html();
-    var originalDisabled = $btn.prop('disabled');
-    
-    // Show spinner and disable button
-    $btn.prop('disabled', true);
-    $btn.html('<i class="fa-solid fa-spinner fa-spin me-2"></i><i class="fa-solid fa-envelope"></i>');
-    $btn.data('original-html', originalHtml);
-    
+var sendConfirm = {
+  send: '{{ text_confirm_send|escape('js') }}',
+  resend: '{{ text_confirm_resend|escape('js') }}',
+  resume: '{{ text_confirm_resume|escape('js') }}'
+};
+
+function sendCampaign(campaign_id, mode) {
+  if (!confirm(sendConfirm[mode] || sendConfirm.send)) {
+    return;
+  }
+
+  var $btn = $('#btn-send-' + campaign_id);
+  var originalHtml = $btn.html();
+
+  $btn.prop('disabled', true);
+  $btn.html('<i class="fa-solid fa-spinner fa-spin"></i>');
+
+  var restore = function() {
+    $btn.prop('disabled', false);
+    $btn.html(originalHtml);
+  };
+
+  // Each request sends one batch; keep going until the server reports nothing left.
+  // If a request fails, the queue keeps its place and pressing Send again resumes it.
+  var sendBatch = function() {
     $.ajax({
       url: 'index.php?route=marketing/newsletter.send&user_token={{ user_token }}&campaign_id=' + campaign_id,
       type: 'post',
@@ -128,23 +142,30 @@ function sendCampaign(campaign_id) {
       success: function(json) {
         if (json['error']) {
           alert(json['error']);
-          // Restore button
-          $btn.prop('disabled', originalDisabled);
-          $btn.html($btn.data('original-html'));
+          restore();
+          return;
         }
+
+        if (json['next']) {
+          $btn.html('<i class="fa-solid fa-spinner fa-spin"></i> ' + json['processed'] + ' / ' + json['total']);
+          sendBatch();
+          return;
+        }
+
         if (json['success']) {
           alert(json['success']);
-          location.reload();
         }
+
+        location.reload();
       },
       error: function(xhr, ajaxOptions, thrownError) {
-        alert(thrownError + "\r\n" + xhr.statusText + "\r\n" + xhr.responseText);
-        // Restore button on error
-        $btn.prop('disabled', originalDisabled);
-        $btn.html($btn.data('original-html'));
+        alert('{{ error_send_interrupted|escape('js') }}' + "\r\n\r\n" + thrownError + "\r\n" + xhr.statusText);
+        location.reload();
       }
     });
-  }
+  };
+
+  sendBatch();
 }
 
 function deleteCampaign(campaign_id) {

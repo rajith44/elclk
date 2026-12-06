@@ -69,6 +69,19 @@ class StoreSelector extends \Opencart\System\Engine\Controller {
 
 			'extension/contact_stores/contact',
 
+			// Newsletter emails link here; recipients often have no region cookie yet
+
+			'marketing/newsletter.unsubscribe',
+
+			'marketing/newsletter.subscribe',
+
+			'journal3/newsletter.send',
+
+			// PayHere's server posts the payment result here with no region cookie;
+			// redirecting it to the gateway means paid orders are never confirmed
+
+			'extension/payhere/payment/payhere.callback',
+
 			'common/maintenance',
 
 			'error/not_found'

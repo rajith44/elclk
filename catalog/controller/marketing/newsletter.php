@@ -13,7 +13,7 @@ class Newsletter extends \Opencart\System\Engine\Controller {
 		$json = [];
 
 		if (isset($this->request->post['email'])) {
-			$email = $this->request->post['email'];
+			$email = (string)$this->request->post['email'];
 			$name = isset($this->request->post['name']) ? $this->request->post['name'] : '';
 
 			if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -21,13 +21,7 @@ class Newsletter extends \Opencart\System\Engine\Controller {
 			} else {
 				$this->load->model('marketing/newsletter');
 
-				$data = [
-					'email'  => $email,
-					'name'   => $name,
-					'status' => 1
-				];
-
-				$this->model_marketing_newsletter->addSubscriber($data);
+				$this->model_marketing_newsletter->setStatus($email, 1, (string)$name);
 
 				$json['success'] = $this->language->get('text_subscribe_success');
 			}
@@ -50,35 +44,18 @@ class Newsletter extends \Opencart\System\Engine\Controller {
 		$data = [];
 
 		if (isset($this->request->get['email']) && isset($this->request->get['code'])) {
-			$email = $this->request->get['email'];
-			$code = $this->request->get['code'];
+			$email = (string)$this->request->get['email'];
+			$code = (string)$this->request->get['code'];
 
 			$this->load->model('marketing/newsletter');
 
-			$subscriber = $this->model_marketing_newsletter->getSubscriberByEmail($email);
+			// Links are signed per address, so they also work for recipients who were never subscribers
+			if (filter_var($email, FILTER_VALIDATE_EMAIL) && $this->model_marketing_newsletter->verifyUnsubscribeCode($email, $code)) {
+				$this->model_marketing_newsletter->unsubscribeEverywhere($email);
 
-			if ($subscriber) {
-				// Verify code for existing subscriber
-				if (md5($email . $subscriber['subscriber_id']) == $code) {
-					// Update status to 0 (unsubscribed) instead of deleting
-					$this->db->query("UPDATE `" . DB_PREFIX . "newsletter_subscriber` SET `status` = '0', `date_modified` = NOW() WHERE `subscriber_id` = '" . (int)$subscriber['subscriber_id'] . "'");
-					$data['success'] = $this->language->get('text_unsubscribe_success');
-				} else {
-					$data['error'] = $this->language->get('error_unsubscribe');
-				}
+				$data['success'] = $this->language->get('text_unsubscribe_success');
 			} else {
-				// New unsubscribe - verify code and create subscriber record with status=0
-				if (md5($email . 'newsletter_unsubscribe') == $code) {
-					// Create subscriber record with status=0 (unsubscribed)
-					$this->model_marketing_newsletter->addSubscriber([
-						'email'  => $email,
-						'name'   => '',
-						'status' => 0
-					]);
-					$data['success'] = $this->language->get('text_unsubscribe_success');
-				} else {
-					$data['error'] = $this->language->get('error_unsubscribe');
-				}
+				$data['error'] = $this->language->get('error_unsubscribe');
 			}
 		} else {
 			$data['error'] = $this->language->get('error_unsubscribe');
@@ -95,7 +72,7 @@ class Newsletter extends \Opencart\System\Engine\Controller {
 
 		$data['breadcrumbs'][] = [
 			'text' => $this->language->get('heading_title'),
-			'href' => $this->url->link('marketing/newsletter/unsubscribe', 'language=' . $this->config->get('config_language'))
+			'href' => $this->url->link('marketing/newsletter.unsubscribe', 'language=' . $this->config->get('config_language'))
 		];
 
 		$data['continue'] = $this->url->link('common/home', 'language=' . $this->config->get('config_language'));

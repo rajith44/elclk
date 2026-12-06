@@ -241,7 +241,7 @@ class ControllerJournal3ProductTabs extends ModuleController {
 		if (static::$PRODUCT_INFO === null) {
 			$this->load->model('catalog/product');
 
-			$product_info = $this->model_catalog_product->getProduct($this->request->get['product_id']);
+			$product_info = $this->model_catalog_product->getProduct((int)$this->request->get['product_id']);
 
 			if (!$product_info) {
 				return null;

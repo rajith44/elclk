@@ -14,6 +14,31 @@ class Sync extends \Opencart\System\Engine\Controller {
 		if (!$sync_log_table->num_rows || !$sync_log_detail_table->num_rows) {
 			$this->install();
 		}
+
+		// Runs on every load: the tables predate these settings, so an install that
+		// already has the tables would otherwise never get them.
+		$this->installSettings();
+	}
+
+	/**
+	 * Seed the POS endpoint and token as settings if they are not there yet, so
+	 * they can be rotated from the database rather than from the source.
+	 *
+	 * @return void
+	 */
+	private function installSettings(): void {
+		$defaults = [
+			'config_pos_sync_url'   => 'https://printacake-api.retailmaster.lk/api/app/stock-list',
+			'config_pos_sync_token' => ''
+		];
+
+		foreach ($defaults as $key => $value) {
+			$query = $this->db->query("SELECT COUNT(*) AS `total` FROM `" . DB_PREFIX . "setting` WHERE `key` = '" . $this->db->escape($key) . "'");
+
+			if (!$query->row['total']) {
+				$this->db->query("INSERT INTO `" . DB_PREFIX . "setting` SET `store_id` = 0, `code` = 'config', `key` = '" . $this->db->escape($key) . "', `value` = '" . $this->db->escape($value) . "', `serialized` = 0");
+			}
+		}
 	}
 
 	/**
@@ -22,6 +47,8 @@ class Sync extends \Opencart\System\Engine\Controller {
 	 * @return void
 	 */
 	public function install(): void {
+		$this->installSettings();
+
 		$sql_file = __DIR__ . '/../../../install_sync.sql';
 
 		if (file_exists($sql_file)) {
@@ -199,18 +226,36 @@ class Sync extends \Opencart\System\Engine\Controller {
 				// POS API call
 				$curl = curl_init();
 
+				/*
+				 * Endpoint and token come from oc_setting so they can be rotated without
+				 * a code change. The previous hard-coded host, api-printacake.posbill.net,
+				 * no longer resolves — every sync against it failed — so the default here
+				 * is the host the old system used, which does respond.
+				 */
+				$api_url = (string)$this->config->get('config_pos_sync_url');
+				$api_token = (string)$this->config->get('config_pos_sync_token');
+
+				if (!$api_url) {
+					$api_url = 'https://printacake-api.retailmaster.lk/api/app/stock-list';
+				}
+
+				$headers = [];
+
+				if ($api_token) {
+					$headers[] = 'Authorization: Bearer ' . $api_token;
+				}
+
 				curl_setopt_array($curl, array(
-					CURLOPT_URL => 'https://api-printacake.posbill.net/api/app/stock-list',
+					CURLOPT_URL => $api_url,
 					CURLOPT_RETURNTRANSFER => true,
 					CURLOPT_ENCODING => '',
 					CURLOPT_MAXREDIRS => 10,
-					CURLOPT_TIMEOUT => 0,
+					CURLOPT_TIMEOUT => 120,
+					CURLOPT_CONNECTTIMEOUT => 15,
 					CURLOPT_FOLLOWLOCATION => true,
 					CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
 					CURLOPT_CUSTOMREQUEST => 'GET',
-					CURLOPT_HTTPHEADER => array(
-						'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkdlbmVyYXRlZCBUb2tlbiIsImlhdCI6MTY5ODUyNzIwMCwiZXhwIjoxNzk4NTI3MjAwfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
-					),
+					CURLOPT_HTTPHEADER => $headers,
 				));
 
 				$response = curl_exec($curl);

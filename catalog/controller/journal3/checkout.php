@@ -441,7 +441,7 @@ class ControllerJournal3Checkout extends Controller {
 						}
 
 						if (Arr::get($this->request->post, 'newsletter') === 'true') {
-							$this->model_account_customer->editNewsletter(1);
+							$this->model_account_customer->editNewsletter($this->customer->getId(), true);
 						}
 					} else if ($this->session->data['account'] === 'register') {
 						$this->registerAccount($json['order_data']);

@@ -25,7 +25,8 @@ class SeoUrl extends \Opencart\System\Engine\Controller {
 
 			// Decode URL
 			if (isset($this->request->get['_route_'])) {
-				$parts = explode('/', $this->request->get['_route_']);
+				// ELC: the server passes _route_ with a leading slash ("/en-gb/..."); trim it so the first part is not empty.
+				$parts = explode('/', trim((string)$this->request->get['_route_'], '/'));
 
 				// remove any empty arrays from trailing
 				if (oc_strlen(end($parts)) == 0) {
@@ -39,6 +40,24 @@ class SeoUrl extends \Opencart\System\Engine\Controller {
 						$this->request->get[$seo_url_info['key']] = html_entity_decode($seo_url_info['value'], ENT_QUOTES, 'UTF-8');
 
 						unset($parts[$key]);
+					}
+				}
+
+				// ELC: the old OpenCart 2 site used bare keywords ("/Some_Product", "/Parent/Child")
+				// with no language or route part. Google and customers' bookmarks still hold
+				// those links, so send them permanently to the matching new URL.
+				if (!isset($this->request->get['route']) && !$parts) {
+					$legacy = [
+						'product_id'      => 'product/product',
+						'path'            => 'product/category',
+						'manufacturer_id' => 'product/manufacturer.info',
+						'information_id'  => 'information/information'
+					];
+
+					foreach ($legacy as $legacy_key => $legacy_route) {
+						if (isset($this->request->get[$legacy_key])) {
+							$this->response->redirect($this->url->link($legacy_route, 'language=' . ($this->config->get('config_language') ?: $this->config->get('config_language_catalog')) . '&' . $legacy_key . '=' . $this->request->get[$legacy_key]), 301);
+						}
 					}
 				}
 
