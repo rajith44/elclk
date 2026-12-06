@@ -1,8 +1,9 @@
 /* Store Chatbot widget */
 .chatbot {
-  --chatbot-accent: #f16272;
+  --chatbot-accent: #c2185b;
+  --chatbot-accent-light: #e04a86;
   position: fixed;
-  right: 63px;
+  right: 20px;
   bottom: 20px;
   z-index: 99999;
   font-family: inherit;
@@ -13,14 +14,15 @@
 }
 
 .chatbot-toggle {
-  width: 60px;
-  height: 60px;
+  position: relative;
+  width: 62px;
+  height: 62px;
   border-radius: 50%;
-  border: none;
-  background: var(--chatbot-accent);
+  border: 3px solid #fff;
+  background: linear-gradient(135deg, var(--chatbot-accent-light) 0%, var(--chatbot-accent) 100%);
   color: #fff;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(241, 98, 114, 0.45);
+  box-shadow: 0 10px 26px rgba(194, 24, 91, 0.4);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -31,7 +33,74 @@
 
 .chatbot-toggle:hover {
   transform: scale(1.06);
-  box-shadow: 0 8px 24px rgba(241, 98, 114, 0.55);
+  box-shadow: 0 12px 30px rgba(194, 24, 91, 0.5);
+}
+
+/* Green "we are online" dot on the launcher */
+.chatbot-online {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #2ecc71;
+  border: 2.5px solid #fff;
+}
+
+.chatbot.is-open .chatbot-online {
+  display: none;
+}
+
+/* Greeting bubble shown once beside the launcher */
+.chatbot-teaser {
+  position: absolute;
+  right: 76px;
+  bottom: 10px;
+  width: max-content;
+  max-width: 220px;
+  background: #fff;
+  color: #5d2a3a;
+  border-radius: 14px 14px 4px 14px;
+  padding: 10px 30px 10px 14px;
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 8px 24px rgba(93, 42, 58, 0.18);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
+}
+
+.chatbot-teaser strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.chatbot.show-teaser .chatbot-teaser {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.chatbot.is-open .chatbot-teaser {
+  display: none;
+}
+
+.chatbot-teaser-close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  background: none;
+  color: #b0868f;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
 }
 
 .chatbot-icon {
@@ -311,4 +380,9 @@
     width: calc(100vw - 30px);
     height: calc(100vh - 110px);
   }
+}
+/* Stack the theme's back-to-top button above the chat launcher */
+.scroll-top {
+  right: 31px !important;
+  bottom: 100px !important;
 }

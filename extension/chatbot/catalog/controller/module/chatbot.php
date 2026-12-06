@@ -56,6 +56,9 @@ class Chatbot extends \Opencart\System\Engine\Controller {
 		$data['text_quick_products'] = $this->language->get('text_quick_products');
 		$data['text_quick_order'] = $this->language->get('text_quick_order');
 		$data['text_quick_faq'] = $this->language->get('text_quick_faq');
+		$data['text_teaser_title'] = $this->language->get('text_teaser_title');
+		$data['text_teaser'] = $this->language->get('text_teaser');
+		$data['text_teaser_close'] = $this->language->get('text_teaser_close');
 
 		$data['send'] = $this->url->link('extension/chatbot/module/chatbot.send', 'language=' . $this->config->get('config_language'));
 

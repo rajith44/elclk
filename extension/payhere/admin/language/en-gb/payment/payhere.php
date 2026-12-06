@@ -40,3 +40,16 @@ $_['help_total']                  = 'The checkout total the order must reach bef
 $_['error_permission']            = 'Warning: You do not have permission to modify PayHere!';
 $_['error_merchant_id']           = 'Merchant ID is required!';
 
+
+// Order list: Payment Status column
+$_['column_payment_status']       = 'Payment Status';
+$_['text_payment_paid']           = 'Paid';
+$_['text_payment_not_paid']       = 'Not Paid';
+$_['text_payment_pending']        = 'Pending';
+$_['text_payment_canceled']       = 'Canceled';
+$_['text_payment_failed']         = 'Failed';
+$_['text_payment_chargeback']     = 'Chargeback';
+$_['text_payment_refunded']       = 'Refunded';
+$_['text_payment_pos']            = 'POS';
+$_['text_payment_cod']            = 'Cash on Delivery';
+$_['text_payment_free']           = 'Free';

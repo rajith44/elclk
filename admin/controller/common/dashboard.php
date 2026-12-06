@@ -92,6 +92,16 @@ class Dashboard extends \Opencart\System\Engine\Controller {
 
 		$data['security'] = $this->load->controller('common/security');
 
+		/*
+		 * POS stock sync shortcut. Only offered to users who may actually open the
+		 * sync screen, so the dashboard does not advertise a page they cannot reach.
+		 */
+		if ($this->user->hasPermission('access', 'catalog/sync')) {
+			$data['pos_sync'] = $this->url->link('catalog/sync', 'user_token=' . $this->session->data['user_token']);
+		} else {
+			$data['pos_sync'] = '';
+		}
+
 		$data['user_token'] = $this->session->data['user_token'];
 
 		$data['header'] = $this->load->controller('common/header');

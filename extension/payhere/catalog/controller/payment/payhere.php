@@ -32,7 +32,7 @@ class Payhere extends \Opencart\System\Engine\Controller {
 		}
 
 		if (!$json) {
-			$json['redirect'] = $this->url->link('extension/payhere/payment/payhere|pay', 'language=' . $this->config->get('config_language'), true);
+			$json['redirect'] = $this->url->link('extension/payhere/payment/payhere.pay', 'language=' . $this->config->get('config_language'), true);
 		}
 
 		$this->response->addHeader('Content-Type: application/json');
@@ -90,7 +90,7 @@ class Payhere extends \Opencart\System\Engine\Controller {
 		$data['order_id'] = $order_id;
 		$data['return_url'] = $this->url->link('checkout/success', 'language=' . $this->config->get('config_language'), true);
 		$data['cancel_url'] = $this->url->link('checkout/checkout', 'language=' . $this->config->get('config_language'), true);
-		$data['status_url'] = $this->url->link('extension/payhere/payment/payhere|callback', '', true);
+		$data['status_url'] = $this->url->link('extension/payhere/payment/payhere.callback', 'language=' . $this->config->get('config_language'), true);
 		$data['language'] = $this->config->get('config_language');
 		$data['logo'] = $this->config->get('config_url') . 'image/' . $this->config->get('config_logo');
 
@@ -214,6 +214,24 @@ class Payhere extends \Opencart\System\Engine\Controller {
 
 	public function callback(): void {
 		$this->log->write('PayHere Payment Gateway Callback Reached');
+
+		// Diagnostics: what PayHere actually sends (field names and sizes only, no values)
+		$raw = (string)file_get_contents('php://input');
+
+		$this->log->write('PayHere Callback Request: method=' . ($this->request->server['REQUEST_METHOD'] ?? '') . ' ip=' . ($this->request->server['REMOTE_ADDR'] ?? '') . ' type=' . ($this->request->server['CONTENT_TYPE'] ?? '') . ' raw_len=' . strlen($raw) . ' post_keys=' . implode(',', array_keys($this->request->post)) . ' get_keys=' . implode(',', array_keys($this->request->get)) . ' uri=' . ($this->request->server['REQUEST_URI'] ?? ''));
+
+		// PayHere posts form fields; fall back to the raw body if PHP did not parse them
+		if (!$this->request->post && $raw !== '') {
+			$parsed = json_decode($raw, true);
+
+			if (!is_array($parsed)) {
+				parse_str($raw, $parsed);
+			}
+
+			foreach ($parsed as $key => $value) {
+				$this->request->post[$key] = is_string($value) ? htmlspecialchars($value, ENT_COMPAT, 'UTF-8') : $value;
+			}
+		}
 
 		$is_subscription = !empty($this->request->post['subscription_id']);
 

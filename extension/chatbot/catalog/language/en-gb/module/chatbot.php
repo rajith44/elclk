@@ -5,6 +5,11 @@ $_['text_greeting']        = 'Hi! How can we help you today?';
 $_['text_placeholder']     = 'Type your message...';
 $_['text_send']            = 'Send';
 
+// Greeting bubble beside the chat button (shown once per visitor)
+$_['text_teaser_title']    = 'Hi there 👋';
+$_['text_teaser']          = 'Need help choosing?';
+$_['text_teaser_close']    = 'Close';
+
 // Quick replies
 $_['text_quick_products']  = 'Find a product';
 $_['text_quick_order']     = 'Order status';

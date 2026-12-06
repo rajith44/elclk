@@ -1,0 +1,8 @@
+RewriteEngine On
+
+# Always serve the coming-soon page over https
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^(.*)$ https://aus.elc.lk/$1 [R=301,L]
+
+DirectoryIndex index.html

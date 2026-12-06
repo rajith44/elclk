@@ -3,30 +3,48 @@ namespace Opencart\Admin\Controller\Marketing;
 
 class Newsletter extends \Opencart\System\Engine\Controller {
 	/**
+	 * Bump to re-run checkInstall() (schema, events, opt-in import) on the next page load.
+	 */
+	private const VERSION = '2';
+
+	/**
+	 * Recipients emailed per send request, keeping each request well inside PHP's time limit.
+	 */
+	private const BATCH_SIZE = 50;
+
+	/**
 	 * Check Install
 	 *
 	 * @return void
 	 */
 	private function checkInstall(): void {
-		// Check if tables exist
-		$subscriber_table = $this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "newsletter_subscriber'");
-		$campaign_table = $this->db->query("SHOW TABLES LIKE '" . DB_PREFIX . "newsletter_campaign'");
-
-		if (!$subscriber_table->num_rows || !$campaign_table->num_rows) {
-			$this->install();
-		} else {
-			// Check if new columns exist, if not add them
-			$columns = $this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "newsletter_campaign` LIKE 'send_to_type'");
-			if (!$columns->num_rows) {
-				$this->db->query("ALTER TABLE `" . DB_PREFIX . "newsletter_campaign` ADD COLUMN `send_to_type` varchar(50) NOT NULL DEFAULT 'subscribers' AFTER `name`");
-				$this->db->query("ALTER TABLE `" . DB_PREFIX . "newsletter_campaign` ADD COLUMN `customer_group_ids` text DEFAULT NULL AFTER `send_to_type`");
-				$this->db->query("ALTER TABLE `" . DB_PREFIX . "newsletter_campaign` ADD COLUMN `custom_emails` text DEFAULT NULL AFTER `customer_group_ids`");
-			}
+		if ($this->config->get('newsletter_version') == self::VERSION) {
+			return;
 		}
+
+		$this->install();
+
+		// Older installs created the campaign table before these columns existed
+		$columns = $this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "newsletter_campaign` LIKE 'send_to_type'");
+
+		if (!$columns->num_rows) {
+			$this->db->query("ALTER TABLE `" . DB_PREFIX . "newsletter_campaign` ADD COLUMN `send_to_type` varchar(50) NOT NULL DEFAULT 'subscribers' AFTER `name`");
+			$this->db->query("ALTER TABLE `" . DB_PREFIX . "newsletter_campaign` ADD COLUMN `customer_group_ids` text DEFAULT NULL AFTER `send_to_type`");
+			$this->db->query("ALTER TABLE `" . DB_PREFIX . "newsletter_campaign` ADD COLUMN `custom_emails` text DEFAULT NULL AFTER `customer_group_ids`");
+		}
+
+		$this->load->model('marketing/newsletter');
+
+		$this->model_marketing_newsletter->installSync();
+
+		$this->db->query("DELETE FROM `" . DB_PREFIX . "setting` WHERE `store_id` = '0' AND `code` = 'newsletter' AND `key` = 'newsletter_version'");
+		$this->db->query("INSERT INTO `" . DB_PREFIX . "setting` SET `store_id` = '0', `code` = 'newsletter', `key` = 'newsletter_version', `value` = '" . $this->db->escape(self::VERSION) . "', `serialized` = '0'");
 	}
 
 	/**
 	 * Install
+	 *
+	 * Runs extension/newsletter/install.sql, which only uses CREATE TABLE IF NOT EXISTS.
 	 *
 	 * @return void
 	 */
@@ -100,6 +118,7 @@ class Newsletter extends \Opencart\System\Engine\Controller {
 				'total_sent'  => $result['total_sent'],
 				'date_created' => date($this->language->get('date_format_short'), strtotime($result['date_created'])),
 				'date_sent'   => $result['date_sent'] ? date($this->language->get('date_format_short'), strtotime($result['date_sent'])) : '',
+				'pending'     => $this->model_marketing_newsletter->getQueuePendingTotal((int)$result['campaign_id']),
 				'edit'        => $this->url->link('marketing/newsletter.form', 'user_token=' . $this->session->data['user_token'] . '&campaign_id=' . $result['campaign_id']),
 				'delete'      => $this->url->link('marketing/newsletter.delete', 'user_token=' . $this->session->data['user_token'] . '&campaign_id=' . $result['campaign_id'])
 			];
@@ -307,6 +326,10 @@ class Newsletter extends \Opencart\System\Engine\Controller {
 	/**
 	 * Send
 	 *
+	 * Emails one batch of the campaign's queue per request. The first request builds the
+	 * queue; the admin page keeps calling until `next` is false. Each recipient is marked
+	 * as soon as it is handled, so a request that dies part-way resumes without re-sending.
+	 *
 	 * @return void
 	 */
 	public function send(): void {
@@ -318,245 +341,171 @@ class Newsletter extends \Opencart\System\Engine\Controller {
 			$json['error'] = $this->language->get('error_permission');
 		}
 
-		if (!isset($this->request->get['campaign_id'])) {
+		$campaign_id = isset($this->request->get['campaign_id']) ? (int)$this->request->get['campaign_id'] : 0;
+
+		$this->load->model('marketing/newsletter');
+
+		$campaign = $campaign_id ? $this->model_marketing_newsletter->getCampaign($campaign_id) : [];
+
+		if (!$json && !$campaign) {
 			$json['error'] = $this->language->get('error_campaign');
 		}
 
-		if (!$json) {
-			$this->load->model('marketing/newsletter');
+		if (!$json && !$this->config->get('config_mail_engine')) {
+			$json['error'] = $this->language->get('error_mail_engine');
+		}
 
-			$campaign = $this->model_marketing_newsletter->getCampaign($this->request->get['campaign_id']);
+		if (!$json && !$this->model_marketing_newsletter->getQueuePendingTotal($campaign_id)) {
+			// Nothing pending means this is a fresh send rather than a resumed one
+			$recipients = $this->model_marketing_newsletter->getRecipients($campaign);
 
-			if (!$campaign) {
-				$json['error'] = $this->language->get('error_campaign');
+			if (!$recipients) {
+				$json['error'] = $this->language->get('error_no_subscribers');
 			} else {
-				// Get recipients based on send_to_type
-				$recipients = [];
-				$send_to_type = $campaign['send_to_type'] ?? 'subscribers';
+				$this->model_marketing_newsletter->createQueue($campaign_id, $recipients);
+			}
+		}
 
-				if ($send_to_type == 'all_customers') {
-					// Get all customers
-					$this->load->model('customer/customer');
-					$customers = $this->model_customer_customer->getCustomers(['filter_status' => 1]);
-					foreach ($customers as $customer) {
-						$recipients[] = [
-							'email' => $customer['email'],
-							'name'  => $customer['name'] ?? ''
-						];
-					}
-				} elseif ($send_to_type == 'customer_groups') {
-					// Get customers from selected customer groups
-					$customer_group_ids = $campaign['customer_group_ids'] ? json_decode($campaign['customer_group_ids'], true) : [];
-					if (!empty($customer_group_ids)) {
-						$this->load->model('customer/customer');
-						foreach ($customer_group_ids as $customer_group_id) {
-							$customers = $this->model_customer_customer->getCustomers([
-								'filter_customer_group_id' => $customer_group_id,
-								'filter_status' => 1
-							]);
-							foreach ($customers as $customer) {
-								$recipients[] = [
-									'email' => $customer['email'],
-									'name'  => $customer['name'] ?? ''
-								];
-							}
-						}
-					}
-				} elseif ($send_to_type == 'custom') {
-					// Get custom emails
-					$custom_emails = $campaign['custom_emails'] ?? '';
-					if ($custom_emails) {
-						$emails = array_map('trim', explode(',', $custom_emails));
-						foreach ($emails as $email) {
-							if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
-								$recipients[] = [
-									'email' => $email,
-									'name'  => ''
-								];
-							}
-						}
-					}
+		if (!$json) {
+			$products = $this->getCampaignProducts($campaign);
+
+			$mail_option = [
+				'parameter'     => $this->config->get('config_mail_parameter'),
+				'smtp_hostname' => $this->config->get('config_mail_smtp_hostname'),
+				'smtp_username' => $this->config->get('config_mail_smtp_username'),
+				'smtp_password' => html_entity_decode($this->config->get('config_mail_smtp_password'), ENT_QUOTES, 'UTF-8'),
+				'smtp_port'     => $this->config->get('config_mail_smtp_port'),
+				'smtp_timeout'  => $this->config->get('config_mail_smtp_timeout')
+			];
+
+			$sent = 0;
+			$failed = 0;
+
+			foreach ($this->model_marketing_newsletter->getQueueBatch($campaign_id, self::BATCH_SIZE) as $recipient) {
+				// OpenCart's global error handler ignores error_reporting(): it either prints the
+				// warning (corrupting this JSON reply) or redirects and exits mid-batch. Turn
+				// warnings raised while sending (e.g. mail() failing to connect) into a failure
+				// for this recipient instead.
+				set_error_handler(function(int $code, string $message, string $file, int $line): bool {
+					throw new \ErrorException($message, 0, $code, $file, $line);
+				});
+
+				try {
+					$mail = new \Opencart\System\Library\Mail($this->config->get('config_mail_engine'), $mail_option);
+
+					$mail->setTo($recipient['email']);
+					$mail->setFrom($this->config->get('config_email'));
+					$mail->setSender(html_entity_decode($this->config->get('config_name'), ENT_QUOTES, 'UTF-8'));
+					$mail->setSubject($campaign['subject']);
+
+					$data = [
+						'subject'     => $campaign['subject'],
+						'store_name'  => $this->config->get('config_name'),
+						'store_url'   => HTTP_CATALOG,
+						'message'     => html_entity_decode($campaign['message'], ENT_QUOTES, 'UTF-8'),
+						'products'    => $products,
+						'unsubscribe' => $this->model_marketing_newsletter->getUnsubscribeLink($recipient['email'])
+					];
+
+					$mail->setHtml($this->load->view('marketing/newsletter_email', $data));
+
+					$status = $mail->send() ? 1 : 2;
+				} catch (\Throwable $e) {
+					// Log and carry on with the remaining recipients
+					$this->log->write('Newsletter send error (' . $recipient['email'] . '): ' . $e->getMessage());
+
+					$status = 2;
+				} finally {
+					restore_error_handler();
+				}
+
+				$this->model_marketing_newsletter->setQueueStatus((int)$recipient['queue_id'], $status);
+
+				if ($status == 1) {
+					$sent++;
 				} else {
-					// Default: Newsletter Subscribers
-					$subscribers = $this->model_marketing_newsletter->getSubscribers(['status' => 1]);
-					foreach ($subscribers as $subscriber) {
-						$recipients[] = [
-							'email' => $subscriber['email'],
-							'name'  => $subscriber['name'] ?? ''
-						];
-					}
+					$failed++;
 				}
+			}
 
-				// Remove duplicates
-				$unique_recipients = [];
-				$seen_emails = [];
-				foreach ($recipients as $recipient) {
-					if (!in_array($recipient['email'], $seen_emails)) {
-						$unique_recipients[] = $recipient;
-						$seen_emails[] = $recipient['email'];
-					}
-				}
+			$this->model_marketing_newsletter->updateCampaignStats($campaign_id, $sent, $failed);
 
-				if (empty($unique_recipients)) {
-					$json['error'] = $this->language->get('error_no_subscribers');
-				} else {
-					// Get products
-					$product_ids = $campaign['product_ids'] ? json_decode($campaign['product_ids'], true) : [];
+			$totals = $this->model_marketing_newsletter->getQueueTotals($campaign_id);
+			$remaining = $this->model_marketing_newsletter->getQueuePendingTotal($campaign_id);
 
-					$this->load->model('catalog/product');
-					$this->load->model('tool/image');
+			$json['total'] = $totals['total'];
+			$json['processed'] = $totals['total'] - $remaining;
+			$json['next'] = $remaining > 0;
 
-					$products = [];
-
-					foreach ($product_ids as $product_id) {
-						$product_info = $this->model_catalog_product->getProduct($product_id);
-
-						if ($product_info) {
-							// Get special/discount price
-							$original_price = $product_info['price'];
-							$promotion_price = null;
-							$has_promotion = false;
-
-							// Check for special price (special = 1, quantity = 1)
-							$special_query = $this->db->query("SELECT * FROM " . DB_PREFIX . "product_discount WHERE product_id = '" . (int)$product_id . "' AND customer_group_id = '" . (int)$this->config->get('config_customer_group_id') . "' AND quantity = '1' AND special = '1' AND ((date_start = '0000-00-00' OR date_start < NOW()) AND (date_end = '0000-00-00' OR date_end > NOW())) ORDER BY priority ASC, price ASC LIMIT 1");
-
-							if ($special_query->num_rows) {
-								$discount_row = $special_query->row;
-								if ($discount_row['type'] == 'F') {
-									$promotion_price = $discount_row['price'];
-								} elseif ($discount_row['type'] == 'P') {
-									$promotion_price = $original_price - ($original_price * ($discount_row['price'] / 100));
-								} elseif ($discount_row['type'] == 'S') {
-									$promotion_price = $original_price - $discount_row['price'];
-								}
-								$has_promotion = true;
-							} else {
-								// Check for quantity-based discount
-								$discount_query = $this->db->query("SELECT * FROM " . DB_PREFIX . "product_discount WHERE product_id = '" . (int)$product_id . "' AND customer_group_id = '" . (int)$this->config->get('config_customer_group_id') . "' AND quantity = '1' AND special = '0' AND ((date_start = '0000-00-00' OR date_start < NOW()) AND (date_end = '0000-00-00' OR date_end > NOW())) ORDER BY priority ASC, price ASC LIMIT 1");
-
-								if ($discount_query->num_rows) {
-									$discount_row = $discount_query->row;
-									if ($discount_row['type'] == 'F') {
-										$promotion_price = $discount_row['price'];
-									} elseif ($discount_row['type'] == 'P') {
-										$promotion_price = $original_price - ($original_price * ($discount_row['price'] / 100));
-									} elseif ($discount_row['type'] == 'S') {
-										$promotion_price = $original_price - $discount_row['price'];
-									}
-									$has_promotion = true;
-								}
-							}
-
-							// Generate catalog URL (not admin URL)
-							$catalog_url = HTTP_CATALOG . 'index.php?route=product/product&product_id=' . $product_info['product_id'];
-							
-							// Get resized image URL (absolute URL for email)
-							$image_path = $this->model_tool_image->resize($product_info['image'] ?: 'no_image.png', 300, 300);
-							// Convert relative URL to absolute
-							if (strpos($image_path, 'http') !== 0) {
-								$image_url = HTTP_CATALOG . ltrim($image_path, '/');
-							} else {
-								$image_url = $image_path;
-							}
-							
-							$products[] = [
-								'product_id'      => $product_info['product_id'],
-								'name'            => $product_info['name'],
-								'description'     => strip_tags(html_entity_decode($product_info['description'], ENT_QUOTES, 'UTF-8')),
-								'price'           => $this->currency->format($original_price, $this->config->get('config_currency')),
-								'promotion_price' => $promotion_price ? $this->currency->format($promotion_price, $this->config->get('config_currency')) : null,
-								'has_promotion'   => $has_promotion,
-								'image'           => $image_url,
-								'href'            => $catalog_url
-							];
-						}
-					}
-
-					// Send emails
-					$total_sent = 0;
-					$total_failed = 0;
-					
-				foreach ($unique_recipients as $recipient) {
-					// Skip if email is empty
-					if (empty($recipient['email']) || !filter_var($recipient['email'], FILTER_VALIDATE_EMAIL)) {
-						$total_failed++;
-						continue;
-					}
-					
-					if ($this->config->get('config_mail_engine')) {
-						try {
-							// Suppress warnings/errors during mail sending to prevent JSON parse errors
-							$error_level = error_reporting(E_ALL & ~E_WARNING & ~E_NOTICE);
-							
-							$mail_option = [
-								'parameter'     => $this->config->get('config_mail_parameter'),
-								'smtp_hostname' => $this->config->get('config_mail_smtp_hostname'),
-								'smtp_username' => $this->config->get('config_mail_smtp_username'),
-								'smtp_password' => html_entity_decode($this->config->get('config_mail_smtp_password'), ENT_QUOTES, 'UTF-8'),
-								'smtp_port'     => $this->config->get('config_mail_smtp_port'),
-								'smtp_timeout'  => $this->config->get('config_mail_smtp_timeout')
-							];
-
-							$mail = new \Opencart\System\Library\Mail($this->config->get('config_mail_engine'), $mail_option);
-
-							$mail->setTo($recipient['email']);
-							$mail->setFrom($this->config->get('config_email'));
-							$mail->setSender(html_entity_decode($this->config->get('config_name'), ENT_QUOTES, 'UTF-8'));
-							$mail->setSubject($campaign['subject']);
-
-							// Generate unsubscribe link for all recipients
-							$unsubscribe_code = '';
-							$subscriber_info = $this->model_marketing_newsletter->getSubscriberByEmail($recipient['email']);
-							
-							if ($subscriber_info) {
-								// If subscriber exists, use their ID for the code
-								$unsubscribe_code = HTTP_CATALOG . 'index.php?route=marketing/newsletter.unsubscribe&email=' . urlencode($recipient['email']) . '&code=' . md5($recipient['email'] . $subscriber_info['subscriber_id']);
-							} else {
-								// If not a subscriber, create a temporary code based on email
-								// The unsubscribe handler will create a subscriber record with status=0
-								$unsubscribe_code = HTTP_CATALOG . 'index.php?route=marketing/newsletter.unsubscribe&email=' . urlencode($recipient['email']) . '&code=' . md5($recipient['email'] . 'newsletter_unsubscribe');
-							}
-
-							$data = [
-								'store_name'     => $this->config->get('config_name'),
-								'store_url'      => $this->config->get('config_url'),
-								'message'        => html_entity_decode($campaign['message'], ENT_QUOTES, 'UTF-8'),
-								'products'       => $products,
-								'unsubscribe'    => $unsubscribe_code
-							];
-
-							$mail->setHtml($this->load->view('marketing/newsletter_email', $data));
-
-							if ($mail->send()) {
-								$total_sent++;
-							} else {
-								$total_failed++;
-							}
-						} catch (\Exception $e) {
-							// Log error but continue with other recipients
-							error_log('Newsletter send error: ' . $e->getMessage());
-							$total_failed++;
-						} finally {
-							// Restore error reporting
-							if (isset($error_level)) {
-								error_reporting($error_level);
-							}
-						}
-					} else {
-						$total_failed++;
-					}
-				}
-
-					// Update campaign
-					$this->model_marketing_newsletter->updateCampaignStats($this->request->get['campaign_id'], $total_sent, $total_failed);
-
-					$json['success'] = sprintf($this->language->get('text_sent'), $total_sent, $total_failed);
-				}
+			if (!$remaining) {
+				$json['success'] = sprintf($this->language->get('text_sent'), $totals['sent'], $totals['failed']);
 			}
 		}
 
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));
+	}
+
+	/**
+	 * Get Campaign Products
+	 *
+	 * @param array $campaign
+	 * @return array
+	 */
+	private function getCampaignProducts(array $campaign): array {
+		$product_ids = $campaign['product_ids'] ? json_decode($campaign['product_ids'], true) : [];
+
+		$this->load->model('catalog/product');
+		$this->load->model('tool/image');
+
+		$products = [];
+
+		foreach ((array)$product_ids as $product_id) {
+			$product_info = $this->model_catalog_product->getProduct((int)$product_id);
+
+			if (!$product_info) {
+				continue;
+			}
+
+			$original_price = $product_info['price'];
+			$promotion_price = null;
+
+			// Prefer a special (special = 1), then fall back to a single-quantity discount
+			foreach ([1, 0] as $special) {
+				$query = $this->db->query("SELECT * FROM `" . DB_PREFIX . "product_discount` WHERE `product_id` = '" . (int)$product_id . "' AND `customer_group_id` = '" . (int)$this->config->get('config_customer_group_id') . "' AND `quantity` = '1' AND `special` = '" . (int)$special . "' AND ((`date_start` = '0000-00-00' OR `date_start` < NOW()) AND (`date_end` = '0000-00-00' OR `date_end` > NOW())) ORDER BY `priority` ASC, `price` ASC LIMIT 1");
+
+				if ($query->num_rows) {
+					if ($query->row['type'] == 'P') {
+						$promotion_price = $original_price - ($original_price * ($query->row['price'] / 100));
+					} elseif ($query->row['type'] == 'S') {
+						$promotion_price = $original_price - $query->row['price'];
+					} else {
+						$promotion_price = $query->row['price'];
+					}
+
+					break;
+				}
+			}
+
+			$image = $this->model_tool_image->resize($product_info['image'] ?: 'no_image.png', 300, 300) ?: $this->model_tool_image->resize('no_image.png', 300, 300);
+
+			// Email clients need absolute image URLs; resize() returns '' when the file is missing
+			if ($image && strpos($image, 'http') !== 0) {
+				$image = HTTP_CATALOG . ltrim($image, '/');
+			}
+
+			$products[] = [
+				'product_id'      => $product_info['product_id'],
+				'name'            => $product_info['name'],
+				'price'           => $this->currency->format($original_price, $this->config->get('config_currency')),
+				'promotion_price' => $promotion_price !== null ? $this->currency->format($promotion_price, $this->config->get('config_currency')) : null,
+				'has_promotion'   => $promotion_price !== null,
+				'image'           => $image,
+				'href'            => HTTP_CATALOG . 'index.php?route=product/product&product_id=' . (int)$product_info['product_id']
+			];
+		}
+
+		return $products;
 	}
 
 	/**
@@ -575,7 +524,8 @@ class Newsletter extends \Opencart\System\Engine\Controller {
 
 		if (!$json && isset($this->request->get['campaign_id'])) {
 			$this->load->model('marketing/newsletter');
-			$this->model_marketing_newsletter->deleteCampaign($this->request->get['campaign_id']);
+			$this->model_marketing_newsletter->deleteCampaign((int)$this->request->get['campaign_id']);
+			$this->model_marketing_newsletter->deleteQueue((int)$this->request->get['campaign_id']);
 			$json['success'] = $this->language->get('text_success');
 		}
 

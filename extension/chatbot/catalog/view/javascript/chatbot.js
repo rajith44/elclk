@@ -56,6 +56,47 @@
 
   closeBtn.addEventListener('click', closeWidget);
 
+  // Greeting bubble: shown once per visitor a few seconds after load, then hides itself.
+  var teaser = root.querySelector('.chatbot-teaser');
+
+  if (teaser) {
+    var teaserSeen = false;
+
+    try {
+      teaserSeen = window.localStorage.getItem('chatbot_teaser_seen') === '1';
+    } catch (e) {
+      teaserSeen = true;
+    }
+
+    var hideTeaser = function () {
+      root.classList.remove('show-teaser');
+    };
+
+    if (!teaserSeen) {
+      setTimeout(function () {
+        if (root.classList.contains('is-open')) {
+          return;
+        }
+        root.classList.add('show-teaser');
+        try {
+          window.localStorage.setItem('chatbot_teaser_seen', '1');
+        } catch (e) {
+          /* ignore */
+        }
+        setTimeout(hideTeaser, 10000);
+      }, 4000);
+    }
+
+    teaser.addEventListener('click', function (e) {
+      hideTeaser();
+      if (!e.target.closest('.chatbot-teaser-close')) {
+        openWidget();
+      }
+    });
+
+    toggle.addEventListener('click', hideTeaser);
+  }
+
   function scrollDown() {
     body.scrollTop = body.scrollHeight;
   }
