@@ -205,7 +205,15 @@ class Cart {
 						}
 					}
 
-					$price = $product_query->row['price'] + $option_price;
+					// ELC (old-site rule, backup/system/library/cart/cart.php): option prices hold the full price for that
+					// size, so when the selected options add up to more than zero, that sum IS the unit price
+					$option_override = $option_price > 0;
+
+					if ($option_override) {
+						$price = $option_price;
+					} else {
+						$price = (float)$product_query->row['price'];
+					}
 
 					$subscription_data = [];
 
@@ -228,7 +236,14 @@ class Cart {
 					if ($product_discount_query->num_rows) {
 						if ($product_discount_query->row['type'] == 'F') {
 							// Fixed Price
-							$price = $product_discount_query->row['price'] + $option_price;
+							if ($option_override) {
+								// ELC: apply the special/discount as the same percentage off the option price
+								$base_price = (float)$product_query->row['price'];
+
+								$price = $base_price > 0 ? round($option_price * ((float)$product_discount_query->row['price'] / $base_price), 0) : $option_price;
+							} else {
+								$price = $product_discount_query->row['price'];
+							}
 						} elseif ($product_discount_query->row['type'] == 'P') {
 							// Percentage
 							$price -= ($price * ($product_discount_query->row['price'] / 100));

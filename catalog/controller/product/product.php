@@ -389,6 +389,11 @@ class Product extends \Opencart\System\Engine\Controller {
 								$image = '';
 							}
 
+							// ELC: a "+" price on a select/radio value is the full price for that size, so show it without the "+"
+							if ($price && $option_value['price_prefix'] == '+' && in_array($option['type'], ['select', 'radio'])) {
+								$option_value['price_prefix'] = '';
+							}
+
 							$product_option_value_data[] = [
 								'image' => $this->model_tool_image->resize($image, 50, 50),
 								'price' => $price

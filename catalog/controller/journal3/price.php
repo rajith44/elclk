@@ -95,6 +95,21 @@ class ControllerJournal3Price extends Controller {
 				}
 			}
 
+			// ELC (old-site rule): when the selected options add up to more than zero, that sum is the full price,
+			// and a special is applied as the same percentage off it (see system/library/cart/cart.php)
+			if ($options_price > 0) {
+				$regular_price = (float)$product_info['price'];
+
+				if ((float)$product_info['special'] && $regular_price > 0) {
+					$product_info['special'] = round($options_price * ((float)$product_info['special'] / $regular_price), 0);
+				}
+
+				$base_price = $options_price;
+			}
+
+			// ELC: options never add on top of the price (old-site rule)
+			$options_price = 0;
+
 			// weight
 			$data['weight'] = $this->weight->format((float)$product_info['weight'] + (float)$options_weight, $product_info['weight_class_id']);
 
