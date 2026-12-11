@@ -8,6 +8,7 @@ $_['text_percent']       = '%s%% off';
 $_['text_fixed']         = '%s off';
 $_['text_shipping']      = 'free delivery';
 $_['text_plus_shipping'] = '%s plus free delivery';
+$_['text_no_free_shipping'] = 'Free shipping can\'t be combined with a coupon, so delivery charges apply.';
 $_['text_remove']        = 'Your coupon has been removed.';
 
 // Entry

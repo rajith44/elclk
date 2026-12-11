@@ -35,6 +35,15 @@ class Free extends \Opencart\System\Engine\Model {
 			$status = false;
 		}
 
+		// ELC: the free-shipping offer can't be combined with a coupon (sale prices and discounts still can)
+		if ($status && !empty($this->session->data['coupon']) && $this->config->get('total_coupon_status')) {
+			$this->load->model('marketing/coupon');
+
+			if ($this->model_marketing_coupon->getCoupon((string)$this->session->data['coupon'])) {
+				$status = false;
+			}
+		}
+
 		$method_data = [];
 
 		if ($status) {
