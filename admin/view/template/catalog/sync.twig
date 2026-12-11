@@ -14,6 +14,27 @@
     </div>
   </div>
   <div class="container-fluid">
+    <div class="card mb-3">
+      <div class="card-header"><i class="fa-solid fa-key"></i> {{ text_settings }}</div>
+      <div class="card-body">
+        <form id="form-pos-settings" onsubmit="return savePosToken();">
+          <div class="row mb-3">
+            <label class="col-sm-2 col-form-label">{{ entry_endpoint }}</label>
+            <div class="col-sm-10"><input type="text" value="{{ pos_sync_url }}" class="form-control" readonly/></div>
+          </div>
+          <div class="row mb-3">
+            <label for="input-pos-token" class="col-sm-2 col-form-label">{{ entry_token }}</label>
+            <div class="col-sm-10">
+              <div class="input-group">
+                <input type="password" name="pos_sync_token" id="input-pos-token" value="" autocomplete="off" class="form-control"/>
+                <button type="submit" id="button-save-token" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> {{ button_save_token }}</button>
+              </div>
+              <div class="form-text {{ pos_sync_token_set ? 'text-success' : 'text-danger' }}">{{ pos_sync_token_set ? text_token_set : text_token_missing }}</div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
     <div class="card">
       <div class="card-header"><i class="fa-solid fa-list"></i> {{ text_sync_logs }}</div>
       <div class="card-body">
@@ -78,6 +99,37 @@
   </div>
 </div>
 <script>
+function savePosToken() {
+  var $btn = $('#button-save-token');
+
+  $btn.prop('disabled', true);
+
+  $.ajax({
+    url: '{{ save_settings|raw }}',
+    type: 'post',
+    dataType: 'json',
+    data: {pos_sync_token: $('#input-pos-token').val()},
+    success: function(json) {
+      if (json['error']) {
+        alert(json['error']);
+      }
+
+      if (json['success']) {
+        alert(json['success']);
+        location.reload();
+      }
+    },
+    error: function(xhr, ajaxOptions, thrownError) {
+      alert(thrownError + "\r\n" + xhr.statusText + "\r\n" + xhr.responseText);
+    },
+    complete: function() {
+      $btn.prop('disabled', false);
+    }
+  });
+
+  return false;
+}
+
 function startSync() {
   if (confirm('{{ text_confirm_sync }}')) {
     var $btn = $('#button-sync');

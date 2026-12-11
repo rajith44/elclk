@@ -19,6 +19,27 @@ class Sync extends \Opencart\System\Engine\Model {
 	}
 
 	/**
+	 * Get Products by SKU
+	 *
+	 * ELC: the migrated products keep the POS barcode in oc_product.sku (oc_product_code is
+	 * almost empty), so match that column too. Returns every match so the caller can refuse
+	 * a barcode that several different products share.
+	 *
+	 * @param string $sku
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function getProductsBySKU(string $sku): array {
+		$sku = $this->db->escape(trim($sku));
+
+		$query = $this->db->query("SELECT DISTINCT p.`product_id`, p.`quantity`, p.`price`, pd.`name` FROM `" . DB_PREFIX . "product` p
+			LEFT JOIN `" . DB_PREFIX . "product_description` pd ON (p.`product_id` = pd.`product_id` AND pd.`language_id` = '" . (int)$this->config->get('config_language_id') . "')
+			LEFT JOIN `" . DB_PREFIX . "product_code` pc ON (p.`product_id` = pc.`product_id`)
+			WHERE TRIM(p.`sku`) = '" . $sku . "' OR pc.`value` = '" . $sku . "' OR p.`model` = '" . $sku . "'");
+
+		return $query->rows;
+	}
+
+	/**
 	 * Get Product Option by SKU
 	 *
 	 * @param string $sku

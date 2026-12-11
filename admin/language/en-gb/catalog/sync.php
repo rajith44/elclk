@@ -50,7 +50,18 @@ $_['button_sync']           = 'Start Sync';
 $_['button_view']           = 'View Details';
 $_['button_back']           = 'Back';
 
+// ELC: POS API token
+$_['text_settings']         = 'POS API Settings';
+$_['text_token_set']        = 'A token is saved. Enter a new one only to replace it.';
+$_['text_token_missing']    = 'No token saved yet. The sync cannot run until one is entered.';
+$_['text_token_saved']      = 'Success: POS API token saved.';
+$_['entry_endpoint']        = 'API Endpoint';
+$_['entry_token']           = 'API Token';
+$_['button_save_token']     = 'Save Token';
+
 // Error
+$_['error_token']           = 'Please enter a valid API token.';
+$_['error_unauthorized']    = 'The POS API refused the request (HTTP %d). Check the API token in POS API Settings below.';
 $_['error_permission']      = 'Warning: You do not have permission to modify sync!';
 $_['error_sync']            = 'Error during sync';
 $_['error_log_not_found']   = 'Sync log not found!';
