@@ -1073,6 +1073,7 @@ class Product extends \Opencart\System\Engine\Model {
 		$sort_data = [
 			'pd.name',
 			'p.model',
+			'p.sku',
 			'p.price',
 			'p.quantity',
 			'p.status',

@@ -50,6 +50,7 @@ $_['text_report']                = 'Reports';
 // Column
 $_['column_name']                = 'Product Name';
 $_['column_model']               = 'Model';
+$_['column_sku']                 = 'SKU';
 $_['column_image']               = 'Image';
 $_['column_price']               = 'Price';
 $_['column_quantity']            = 'Quantity';
