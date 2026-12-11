@@ -136,10 +136,26 @@ class ControllerApiJournal3Newsletter extends Controller {
 				if ($settings['subscribedEmail'] && !defined('JOURNAL3_DEMO')) {
 					$email_data['message'] = $settings['subscribedEmailMessage'];
 
+					// ELC: the first email to a new subscriber is a welcome email carrying the 10ELC coupon
+					$welcome = $this->load->language('journal3/newsletter_welcome');
+
+					$welcome_data = $email_data;
+
+					foreach ($welcome as $key => $value) {
+						if (strpos($key, 'welcome_') === 0) {
+							$welcome_data[$key] = $value;
+						}
+					}
+
+					$base_url = rtrim((string)($this->config->get('config_url') ?: $email_data['store_url']), '/') . '/';
+
+					$welcome_data['welcome_url'] = $base_url;
+					$welcome_data['welcome_image_url'] = $base_url . 'image/';
+
 					$this->load->controller('journal3/mail' . JOURNAL3_ROUTE_SEPARATOR . 'send', array(
 						'to'         => $email,
-						'subject'    => $this->config->get('config_name'),
-						'message'    => $this->load->view('journal3/module/newsletter_subscribed_email', $email_data),
+						'subject'    => !empty($welcome_data['welcome_subject']) ? $welcome_data['welcome_subject'] : $this->config->get('config_name'),
+						'message'    => $this->load->view('journal3/module/newsletter_subscribed_email', $welcome_data),
 						'additional' => false,
 					));
 				}
