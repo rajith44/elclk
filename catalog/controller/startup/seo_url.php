@@ -23,6 +23,13 @@ class SeoUrl extends \Opencart\System\Engine\Controller {
 
 			$this->load->model('design/seo_url');
 
+			// ELC: the home page lives at the site root. Old links such as /en-gb?route=common/home
+			// (Google, bookmarks) are sent there permanently.
+			if (($this->request->get['route'] ?? '') === 'common/home' && $this->request->server['REQUEST_METHOD'] == 'GET' && !array_diff(array_keys($this->request->get), ['route', 'language', '_route_']) && in_array(trim((string)($this->request->get['_route_'] ?? ''), '/'), ['', (string)($this->config->get('config_language') ?: $this->config->get('config_language_catalog'))], true)) {
+				// config_language is only set later by startup/language, so fall back to the catalog default
+				$this->response->redirect($this->url->link('common/home', 'language=' . ($this->config->get('config_language') ?: $this->config->get('config_language_catalog'))), 301);
+			}
+
 			// Decode URL
 			if (isset($this->request->get['_route_'])) {
 				// ELC: the server passes _route_ with a leading slash ("/en-gb/..."); trim it so the first part is not empty.
@@ -102,6 +109,13 @@ class SeoUrl extends \Opencart\System\Engine\Controller {
 		}
 
 		parse_str($url_info['query'], $query);
+
+		// ELC: link the home page as the bare site root ("https://www.elc.lk/") instead of /en-gb?route=common/home
+		$default_language = (string)($this->config->get('config_language') ?: $this->config->get('config_language_catalog'));
+
+		if (($query['route'] ?? '') === 'common/home' && !array_diff(array_keys($query), ['route', 'language']) && in_array((string)($query['language'] ?? $default_language), [$default_language, ''], true)) {
+			return $url . str_replace('index.php', '', $url_info['path']);
+		}
 
 		$language_id = $this->config->get('config_language_id');
 

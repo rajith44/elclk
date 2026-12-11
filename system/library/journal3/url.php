@@ -350,7 +350,7 @@ class Url extends Base {
 
 				if ($category_info) {
 					$result['name'] = $category_info['name'];
-					$result['href'] = $this->link('product/category', 'path=' . $result['id'], $this->journal3_request->is_https);
+					$result['href'] = $this->link('product/category', 'path=' . $this->categoryPath((int)$result['id']), $this->journal3_request->is_https);
 				}
 
 				break;
@@ -429,6 +429,27 @@ class Url extends Base {
 		}
 
 		return $result;
+	}
+
+
+	/**
+	 * ELC: full category path ("141_202") so a link picks up the category's SEO keyword,
+	 * which is stored against the full path. A bare id ("202") has no keyword and showed as ?path=202.
+	 *
+	 * @param int $category_id
+	 *
+	 * @return string
+	 */
+	private function categoryPath(int $category_id): string {
+		static $paths = [];
+
+		if (!isset($paths[$category_id])) {
+			$query = $this->db->query("SELECT GROUP_CONCAT(`path_id` ORDER BY `level` SEPARATOR '_') AS `path` FROM `" . DB_PREFIX . "category_path` WHERE `category_id` = '" . (int)$category_id . "'");
+
+			$paths[$category_id] = !empty($query->row['path']) ? $query->row['path'] : (string)$category_id;
+		}
+
+		return $paths[$category_id];
 	}
 
 }
