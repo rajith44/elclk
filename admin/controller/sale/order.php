@@ -287,7 +287,8 @@ class Order extends \Opencart\System\Engine\Controller {
 		if (isset($this->request->get['sort'])) {
 			$sort = (string)$this->request->get['sort'];
 		} else {
-			$sort = 'o.order_id';
+			// ELC: newest received first. Order ids are not in time order since the old-site orders were merged in.
+			$sort = 'o.date_added';
 		}
 
 		if (isset($this->request->get['order'])) {

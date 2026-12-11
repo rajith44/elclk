@@ -142,7 +142,14 @@ class Coupon extends \Opencart\System\Engine\Model {
 				$offer = (float)$coupon_info['discount'] > 0 ? $text('text_plus_shipping', $offer) : $text('text_shipping');
 			}
 
-			return ['success' => $text('text_success', $label, $offer)];
+			$success = $text('text_success', $label, $offer);
+
+			// ELC: tell the shopper the free-shipping offer doesn't combine with a coupon
+			if (!$coupon_info['shipping'] && $this->config->get('shipping_free_status')) {
+				$success .= ' ' . $text('text_no_free_shipping');
+			}
+
+			return ['success' => $success];
 		}
 
 		// Refused: find the first rule it failed, in the same order getCoupon() checks them

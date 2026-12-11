@@ -7,6 +7,7 @@ $_['text_model']                 = 'Product Code:';
 $_['text_reward']                = 'Reward Points:';
 $_['text_points']                = 'Price in reward points:';
 $_['text_stock']                 = 'Availability:';
+$_['text_stock_count']           = '%s in stock'; // ELC: product page stock badge when Display Stock is on
 $_['text_tax']                   = 'Ex Tax:';
 $_['text_discount']              = ' or more ';
 $_['text_option']                = 'Available Options';

@@ -90,7 +90,9 @@ class Dashboard extends \Opencart\System\Engine\Controller {
 			$data['developer_status'] = false;
 		}
 
-		$data['security'] = $this->load->controller('common/security');
+		// ELC: the security popup (storage inside the web root, admin folder not renamed) is a known,
+		// accepted state on this host - system/storage is blocked by .htaccess (403) - so don't show it on every login
+		$data['security'] = '';
 
 		/*
 		 * POS stock sync shortcut. Only offered to users who may actually open the

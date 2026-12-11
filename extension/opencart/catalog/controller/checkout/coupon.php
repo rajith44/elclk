@@ -63,6 +63,9 @@ class Coupon extends \Opencart\System\Engine\Controller {
 
 			$this->session->data['coupon'] = $coupon;
 
+			// ELC: free shipping is withdrawn while a coupon is applied, so the shipping choice must be made again
+			unset($this->session->data['shipping_method']);
+			unset($this->session->data['shipping_methods']);
 			unset($this->session->data['payment_method']);
 			unset($this->session->data['payment_methods']);
 		}

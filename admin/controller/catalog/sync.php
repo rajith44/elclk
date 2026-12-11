@@ -118,11 +118,51 @@ class Sync extends \Opencart\System\Engine\Controller {
 		$data['user_token'] = $this->session->data['user_token'];
 		$data['sync'] = $this->url->link('catalog/sync.sync', 'user_token=' . $this->session->data['user_token'], true);
 
+		// ELC: the POS API needs a Bearer token; without one every sync failed with "Invalid API response"
+		$data['pos_sync_url'] = (string)$this->config->get('config_pos_sync_url');
+		$data['pos_sync_token_set'] = (bool)$this->config->get('config_pos_sync_token');
+		$data['save_settings'] = $this->url->link('catalog/sync.saveSettings', 'user_token=' . $this->session->data['user_token'], true);
+
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
 		$data['footer'] = $this->load->controller('common/footer');
 
 		$this->response->setOutput($this->load->view('catalog/sync', $data));
+	}
+
+	/**
+	 * Save Settings
+	 *
+	 * ELC: stores the POS API token in oc_setting. Only the token is posted: the host blocks
+	 * any POST containing "://", so the endpoint URL stays a database setting.
+	 *
+	 * @return void
+	 */
+	public function saveSettings(): void {
+		$this->load->language('catalog/sync');
+
+		$json = [];
+
+		if (!$this->user->hasPermission('modify', 'catalog/sync')) {
+			$json['error'] = $this->language->get('error_permission');
+		}
+
+		$token = trim((string)($this->request->post['pos_sync_token'] ?? ''));
+
+		if (!$json && !preg_match('/^[A-Za-z0-9._\-]{20,2048}$/', $token)) {
+			$json['error'] = $this->language->get('error_token');
+		}
+
+		if (!$json) {
+			$this->load->model('setting/setting');
+
+			$this->model_setting_setting->editValue('config', 'config_pos_sync_token', $token);
+
+			$json['success'] = $this->language->get('text_token_saved');
+		}
+
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode($json));
 	}
 
 	/**
@@ -260,10 +300,16 @@ class Sync extends \Opencart\System\Engine\Controller {
 
 				$response = curl_exec($curl);
 				$curl_error = curl_error($curl);
+				$http_code = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
 				curl_close($curl);
 
 				if ($curl_error) {
 					throw new \Exception('CURL Error: ' . $curl_error);
+				}
+
+				// ELC: say plainly when the API refuses the token instead of "Invalid API response"
+				if ($http_code == 401 || $http_code == 403) {
+					throw new \Exception(sprintf($this->language->get('error_unauthorized'), $http_code));
 				}
 
 				$results_array = json_decode($response, true);
@@ -279,11 +325,12 @@ class Sync extends \Opencart\System\Engine\Controller {
 
 				foreach ($results_array['data'] as $item) {
 					$name = ltrim($item['name'] ?? '');
-					$sku = $item['barcode'] ?? '';
+					$sku = trim((string)($item['barcode'] ?? ''));
 					$category = ltrim($item['category'] ?? '');
 					$sub_category = ltrim($item['subCategory'] ?? '');
 					$unit = $item['unit'] ?? '';
-					$stock = (int)($item['stock'] ?? 0);
+					// ELC: the POS reports oversold items as negative stock; the website shows that as 0
+					$stock = max(0, (int)($item['stock'] ?? 0));
 					$price = isset($item['price']) ? (float)$item['price'] : 0.0;
 					$status = $item['status'] ?? '';
 
@@ -310,7 +357,21 @@ class Sync extends \Opencart\System\Engine\Controller {
 					}
 
 					// Check if product exists by SKU
-					$product = $this->model_catalog_sync->getProductBySKU($sku);
+					$products = $this->model_catalog_sync->getProductsBySKU($sku);
+
+					// ELC: a barcode shared by different website products can't be applied safely
+					if (count($products) > 1) {
+						$skipped_items++;
+						$this->model_catalog_sync->addSyncLogDetail($sync_log_id, [
+							'sku' => $sku,
+							'product_name' => $name,
+							'action' => 'skipped',
+							'message' => sprintf('SKU is used by %d website products (IDs %s) - fix the duplicate SKU', count($products), implode(', ', array_column($products, 'product_id')))
+						]);
+						continue;
+					}
+
+					$product = $products[0] ?? [];
 
 					if ($product && !empty($product['product_id'])) {
 						$product_id = $product['product_id'];

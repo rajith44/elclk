@@ -7,6 +7,7 @@
           <th class="text-center">{{ column_image }}</th>
           <th><a href="{{ sort_name }}"{% if sort == 'pd.name' %} class="{{ order|lower }}"{% endif %}>{{ column_name }}</a></th>
           <th class="d-none d-lg-table-cell"><a href="{{ sort_model }}"{% if sort == 'p.model' %} class="{{ order|lower }}"{% endif %}>{{ column_model }}</a></th>
+          <th class="d-none d-lg-table-cell"><a href="{{ sort_sku }}"{% if sort == 'p.sku' %} class="{{ order|lower }}"{% endif %}>{{ column_sku }}</a></th>
           <th class="text-end"><a href="{{ sort_price }}"{% if sort == 'p.price' %} class="{{ order|lower }}"{% endif %}>{{ column_price }}</a></th>
           <th class="text-end"><a href="{{ sort_quantity }}"{% if sort == 'p.quantity' %} class="{{ order|lower }}"{% endif %}>{{ column_quantity }}</a></th>
           <th class="text-end">{{ column_action }}</th>
@@ -20,6 +21,7 @@
               <td class="text-center"><img src="{{ product.image }}" alt="{{ product.name }}" class="img-thumbnail"/></td>
               <td>{{ product.name }}</td>
               <td class="d-none d-lg-table-cell">{{ product.model }}</td>
+              <td class="d-none d-lg-table-cell">{{ product.sku }}</td>
               <td class="text-end">
                 {% if product.special %}<span style="text-decoration: line-through;">{{ product.price }}</span>
                   <br/>
@@ -49,7 +51,7 @@
           {% endfor %}
         {% else %}
           <tr>
-            <td class="text-center" colspan="7">{{ text_no_results }}</td>
+            <td class="text-center" colspan="8">{{ text_no_results }}</td>
           </tr>
         {% endif %}
       </tbody>

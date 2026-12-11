@@ -72,7 +72,8 @@ class ControllerJournal3Price extends Controller {
 				$data['stock'] = $product_info['stock_status'] ?? '';
 				$data['in_stock'] = false;
 			} elseif ($this->config->get('config_stock_display')) {
-				$data['stock'] = $data['quantity'];
+				// ELC: show "14 in stock" rather than a bare number
+				$data['stock'] = sprintf($this->language->get('text_stock_count'), $data['quantity']);
 			} else {
 				$data['stock'] = $this->journal3->get($popup ? 'quickviewPageStyleProductInStockText' : 'productPageStyleProductInStockText');
 
