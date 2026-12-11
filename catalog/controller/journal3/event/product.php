@@ -345,6 +345,11 @@ class ControllerJournal3EventProduct extends Controller {
 				if (!empty(self::$product_info['in_stock_status'])) {
 					$stock = self::$product_info['in_stock_status'];
 				}
+			} elseif (self::$product_info['quantity'] > 0 && $this->config->get('config_stock_display')) {
+				// ELC: show "14 in stock" rather than a bare number
+				$this->load->language('product/product');
+
+				$stock = sprintf($this->language->get('text_stock_count'), $args['stock']);
 			} else {
 				$stock = $args['stock'];
 			}
