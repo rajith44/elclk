@@ -28,6 +28,13 @@ class Product extends \Opencart\System\Engine\Controller {
 			$filter_model = '';
 		}
 
+		// ELC: filter by SKU (the POS barcode)
+		if (isset($this->request->get['filter_sku'])) {
+			$filter_sku = $this->request->get['filter_sku'];
+		} else {
+			$filter_sku = '';
+		}
+
 		if (isset($this->request->get['filter_category_id'])) {
 			$filter_category_id = $this->request->get['filter_category_id'];
 		} else {
@@ -94,6 +101,10 @@ class Product extends \Opencart\System\Engine\Controller {
 			$url .= '&filter_model=' . urlencode(html_entity_decode($this->request->get['filter_model'], ENT_QUOTES, 'UTF-8'));
 		}
 
+		if (isset($this->request->get['filter_sku'])) {
+			$url .= '&filter_sku=' . urlencode(html_entity_decode($this->request->get['filter_sku'], ENT_QUOTES, 'UTF-8'));
+		}
+
 		if (isset($this->request->get['filter_category_id'])) {
 			$url .= '&filter_category_id=' . $this->request->get['filter_category_id'];
 		}
@@ -154,6 +165,7 @@ class Product extends \Opencart\System\Engine\Controller {
 
 		$data['filter_name'] = $filter_name;
 		$data['filter_model'] = $filter_model;
+		$data['filter_sku'] = $filter_sku;
 		$data['filter_category_id'] = $filter_category_id;
 		$data['filter_manufacturer_id'] = $filter_manufacturer_id;
 		$data['filter_price_from'] = $filter_price_from;
@@ -216,6 +228,13 @@ class Product extends \Opencart\System\Engine\Controller {
 			$filter_model = $this->request->get['filter_model'];
 		} else {
 			$filter_model = '';
+		}
+
+		// ELC: filter by SKU (the POS barcode)
+		if (isset($this->request->get['filter_sku'])) {
+			$filter_sku = $this->request->get['filter_sku'];
+		} else {
+			$filter_sku = '';
 		}
 
 		if (isset($this->request->get['filter_category_id'])) {
@@ -288,6 +307,10 @@ class Product extends \Opencart\System\Engine\Controller {
 			$url .= '&filter_model=' . urlencode(html_entity_decode($this->request->get['filter_model'], ENT_QUOTES, 'UTF-8'));
 		}
 
+		if (isset($this->request->get['filter_sku'])) {
+			$url .= '&filter_sku=' . urlencode(html_entity_decode($this->request->get['filter_sku'], ENT_QUOTES, 'UTF-8'));
+		}
+
 		if (isset($this->request->get['filter_category_id'])) {
 			$url .= '&filter_category_id=' . $this->request->get['filter_category_id'];
 		}
@@ -328,6 +351,7 @@ class Product extends \Opencart\System\Engine\Controller {
 		$filter_data = [
 			'filter_name'            => $filter_name,
 			'filter_model'           => $filter_model,
+			'filter_sku'             => $filter_sku,
 			'filter_category_id'     => $filter_category_id,
 			'filter_manufacturer_id' => $filter_manufacturer_id,
 			'filter_price_from'      => $filter_price_from,
@@ -386,6 +410,10 @@ class Product extends \Opencart\System\Engine\Controller {
 			$url .= '&filter_model=' . urlencode(html_entity_decode($this->request->get['filter_model'], ENT_QUOTES, 'UTF-8'));
 		}
 
+		if (isset($this->request->get['filter_sku'])) {
+			$url .= '&filter_sku=' . urlencode(html_entity_decode($this->request->get['filter_sku'], ENT_QUOTES, 'UTF-8'));
+		}
+
 		if (isset($this->request->get['filter_category_id'])) {
 			$url .= '&filter_category_id=' . $this->request->get['filter_category_id'];
 		}
@@ -436,6 +464,10 @@ class Product extends \Opencart\System\Engine\Controller {
 
 		if (isset($this->request->get['filter_model'])) {
 			$url .= '&filter_model=' . urlencode(html_entity_decode($this->request->get['filter_model'], ENT_QUOTES, 'UTF-8'));
+		}
+
+		if (isset($this->request->get['filter_sku'])) {
+			$url .= '&filter_sku=' . urlencode(html_entity_decode($this->request->get['filter_sku'], ENT_QUOTES, 'UTF-8'));
 		}
 
 		if (isset($this->request->get['filter_category_id'])) {
@@ -534,6 +566,10 @@ class Product extends \Opencart\System\Engine\Controller {
 			$url .= '&filter_model=' . urlencode(html_entity_decode($this->request->get['filter_model'], ENT_QUOTES, 'UTF-8'));
 		}
 
+		if (isset($this->request->get['filter_sku'])) {
+			$url .= '&filter_sku=' . urlencode(html_entity_decode($this->request->get['filter_sku'], ENT_QUOTES, 'UTF-8'));
+		}
+
 		if (isset($this->request->get['filter_category_id'])) {
 			$url .= '&filter_category_id=' . $this->request->get['filter_category_id'];
 		}
@@ -594,6 +630,10 @@ class Product extends \Opencart\System\Engine\Controller {
 
 		if (isset($this->request->get['filter_model'])) {
 			$url .= '&filter_model=' . urlencode(html_entity_decode($this->request->get['filter_model'], ENT_QUOTES, 'UTF-8'));
+		}
+
+		if (isset($this->request->get['filter_sku'])) {
+			$url .= '&filter_sku=' . urlencode(html_entity_decode($this->request->get['filter_sku'], ENT_QUOTES, 'UTF-8'));
 		}
 
 		if (isset($this->request->get['filter_category_id'])) {

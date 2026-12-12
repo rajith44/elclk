@@ -615,6 +615,35 @@ class Order extends \Opencart\System\Engine\Controller {
 			$data['store'] = html_entity_decode($order_info['store_name'], ENT_QUOTES, 'UTF-8');
 			$data['store_url'] = $order_info['store_url'];
 
+			// ELC: the store's alert uses the same layout as the customer's order email, plus customer
+			// details and a link to the admin panel
+			$data['title'] = $subject;
+
+			$store_logo = html_entity_decode((string)$this->config->get('config_logo'), ENT_QUOTES, 'UTF-8');
+
+			if ($store_logo && is_file(DIR_IMAGE . $store_logo)) {
+				$data['logo'] = $order_info['store_url'] . 'image/' . $store_logo;
+			} else {
+				$data['logo'] = '';
+			}
+
+			$data['admin_link'] = $order_info['store_url'] . 'admin/';
+			$data['text_admin_link'] = sprintf($this->language->get('text_admin_link'), $order_info['order_id']);
+
+			$data['customer'] = trim($order_info['firstname'] . ' ' . $order_info['lastname']);
+			$data['email'] = $order_info['email'];
+			$data['telephone'] = $order_info['telephone'];
+			$data['payment_method'] = $order_info['payment_method']['name'] ?? '';
+			$data['shipping_method'] = $order_info['shipping_method']['name'] ?? '';
+			$data['payment_address'] = $this->formatAddress($order_info, 'payment');
+			$data['shipping_address'] = $order_info['shipping_method'] ? $this->formatAddress($order_info, 'shipping') : '';
+
+			foreach ($data['products'] as &$product) {
+				$product['price'] = html_entity_decode($this->currency->format($product['price'] + ($this->config->get('config_tax') ? $product['tax'] : 0), $order_info['currency_code'], $order_info['currency_value']), ENT_NOQUOTES, 'UTF-8');
+			}
+
+			unset($product);
+
 			if ($this->config->get('config_mail_engine')) {
 				$mail_option = [
 					'parameter'     => $this->config->get('config_mail_parameter'),
@@ -654,5 +683,33 @@ class Order extends \Opencart\System\Engine\Controller {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Format Address
+	 *
+	 * ELC: payment or shipping address of an order as HTML lines, the same way add() builds them.
+	 *
+	 * @param array<string, mixed> $order_info
+	 * @param string               $type       payment or shipping
+	 *
+	 * @return string
+	 */
+	private function formatAddress(array $order_info, string $type): string {
+		if ($order_info[$type . '_address_format']) {
+			$format = $order_info[$type . '_address_format'];
+		} else {
+			$format = '{firstname} {lastname}' . "\n" . '{company}' . "\n" . '{address_1}' . "\n" . '{address_2}' . "\n" . '{city} {postcode}' . "\n" . '{zone}' . "\n" . '{country}';
+		}
+
+		$replace = [];
+
+		foreach (['firstname', 'lastname', 'company', 'address_1', 'address_2', 'city', 'postcode', 'zone', 'zone_code', 'country'] as $field) {
+			$replace['{' . $field . '}'] = (string)($order_info[$type . '_' . $field] ?? '');
+		}
+
+		$address = trim(str_replace(array_keys($replace), array_values($replace), $format));
+
+		return str_replace(["\r\n", "\r", "\n"], '<br/>', preg_replace(["/\\s\\s+/", "/\r\r+/", "/\n\n+/"], '<br/>', $address));
 	}
 }

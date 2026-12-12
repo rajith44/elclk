@@ -70,6 +70,7 @@ $_['entry_meta_description']     = 'Meta Tag Description';
 $_['entry_store']                = 'Stores';
 $_['entry_keyword']              = 'Keyword';
 $_['entry_model']                = 'Model';
+$_['entry_sku']                  = 'SKU';
 $_['entry_product_code']         = 'Product Codes';
 $_['entry_location']             = 'Location';
 $_['entry_shipping']             = 'Requires Shipping';

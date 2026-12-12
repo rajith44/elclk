@@ -195,11 +195,35 @@ class Payhere extends \Opencart\System\Engine\Controller {
 			$data['custom_1'] = '';
 		}
 
+		/*
+		 * ELC: only the products were sent as line items, so PayHere's payment notice listed
+		 * them without the shipping fee (order 194998: items Rs 1,590 + courier Rs 480, paid
+		 * Rs 2,070). Send every other charge in the order totals (shipping, tax, fees) as its
+		 * own line, and the negative ones (coupons, vouchers) as the cart discount, so the
+		 * lines add up to the amount charged. The amount itself is unchanged.
+		 */
 		$data['discount_amount_cart'] = 0;
-		$total_adjustment = $this->currency->format($order_info['total'] - $this->cart->getSubTotal(), $order_info['currency_code'], $order_info['currency_value'], false);
 
-		if ($total_adjustment < 0) {
-			$data['discount_amount_cart'] -= $total_adjustment;
+		if (!$this->cart->hasSubscription()) {
+			foreach ($this->model_checkout_order->getTotals($order_id) as $order_total) {
+				if (in_array($order_total['code'], ['sub_total', 'total'])) {
+					continue;
+				}
+
+				$value = (float)$this->currency->format((float)$order_total['value'], $order_info['currency_code'], $order_info['currency_value'], false);
+
+				if ($value > 0) {
+					$data['products'][] = [
+						'name'     => htmlspecialchars(html_entity_decode($order_total['title'], ENT_QUOTES, 'UTF-8')),
+						'model'    => htmlspecialchars($order_total['code']),
+						'price'    => $value,
+						'quantity' => 1,
+						'weight'   => 0
+					];
+				} elseif ($value < 0) {
+					$data['discount_amount_cart'] -= $value;
+				}
+			}
 		}
 
 		$payhere_secret = strtoupper(md5($this->config->get('payment_payhere_secret')));
@@ -400,6 +424,19 @@ class Payhere extends \Opencart\System\Engine\Controller {
 			} else {
 				$comment = 'PayHere payment received (signature verified). Retrieval API returned no detail — check the App ID/Secret and IP whitelisting.';
 			}
+		}
+
+		/*
+		 * ELC: a declined or cancelled attempt on an order that has no status yet used to set it
+		 * to Failed/Canceled. The first status is what OpenCart treats as "order placed", so the
+		 * customer and the store got order emails saying "Failed" (order 194998), even though
+		 * the customer paid on the next attempt. Leave such an order as a missing order and only
+		 * log the attempt; a later successful payment places it normally.
+		 */
+		if (in_array($status_code, ['-1', '-2'], true) && !$is_subscription && !(int)$order_info['order_status_id']) {
+			$this->log->write('PayHere: order_id ' . $order_id . ' not placed yet, attempt not recorded as a status. ' . $comment);
+
+			return;
 		}
 
 		switch ($status_code) {
