@@ -1040,6 +1040,11 @@ class Product extends \Opencart\System\Engine\Model {
 			$sql .= " AND (LCASE(`p`.`model`) LIKE '" . $this->db->escape(oc_strtolower($data['filter_model']) . '%') . "' OR LCASE(`pc`.`value`) LIKE '" . $this->db->escape(oc_strtolower($data['filter_model']) . '%') . "')";
 		}
 
+		// ELC: SKU filter (contains match, so part of a barcode is enough)
+		if (!empty($data['filter_sku'])) {
+			$sql .= " AND LCASE(`p`.`sku`) LIKE '" . $this->db->escape('%' . oc_strtolower(trim($data['filter_sku'])) . '%') . "'";
+		}
+
 		if (isset($data['filter_category_id']) && $data['filter_category_id'] !== '') {
 			$sql .= " AND `p`.`product_id` IN (SELECT `p2c`.`product_id` FROM `" . DB_PREFIX . "product_to_category` `p2c` WHERE `p2c`.`category_id` = '" . (int)$data['filter_category_id'] . "')";
 		}
@@ -1166,6 +1171,11 @@ class Product extends \Opencart\System\Engine\Model {
 
 		if (!empty($data['filter_model'])) {
 			$sql .= " AND (LCASE(`p`.`model`) LIKE '" . $this->db->escape(oc_strtolower($data['filter_model']) . '%') . "' OR LCASE(`pc`.`value`) LIKE '" . $this->db->escape(oc_strtolower($data['filter_model']) . '%') . "')";
+		}
+
+		// ELC: SKU filter (contains match, so part of a barcode is enough)
+		if (!empty($data['filter_sku'])) {
+			$sql .= " AND LCASE(`p`.`sku`) LIKE '" . $this->db->escape('%' . oc_strtolower(trim($data['filter_sku'])) . '%') . "'";
 		}
 
 		if (isset($data['filter_category_id']) && $data['filter_category_id'] !== '') {

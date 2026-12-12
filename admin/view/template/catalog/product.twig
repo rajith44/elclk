@@ -32,6 +32,9 @@
                 <ul id="autocomplete-model" class="dropdown-menu"></ul>
               </div>
               <div class="mb-3">
+                <label for="input-sku" class="form-label">{{ entry_sku }}</label> <input type="text" name="filter_sku" value="{{ filter_sku }}" placeholder="{{ entry_sku }}" id="input-sku" class="form-control" autocomplete="off"/>
+              </div>
+              <div class="mb-3">
                 <label for="input-category" class="form-label">{{ entry_category }}</label> <input type="text" name="filter_category" value="{{ filter_category }}" placeholder="{{ entry_category }}" id="input-category" data-oc-target="autocomplete-category" class="form-control" autocomplete="off"/>
                 <input type="hidden" name="filter_category_id" value="{{ filter_category_id }}" id="input-category-id"/>
                 <ul id="autocomplete-category" class="dropdown-menu"></ul>
@@ -109,6 +112,12 @@ $('#button-filter').on('click', function() {
 
     if (filter_model) {
         url += '&filter_model=' + encodeURIComponent(filter_model);
+    }
+
+    var filter_sku = $('#input-sku').val();
+
+    if (filter_sku) {
+        url += '&filter_sku=' + encodeURIComponent(filter_sku);
     }
 
     var filter_category_id = $('#input-category-id').val();
