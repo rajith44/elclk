@@ -2021,6 +2021,11 @@ class Product extends \Opencart\System\Engine\Model {
 
 		$sql .= "`product_option_id` = '" . (int)$product_option_id . "', `product_id` = '" . (int)$product_id . "', `option_id` = '" . (int)$option_id . "', `option_value_id` = '" . (int)$data['option_value_id'] . "', `quantity` = '" . (int)$data['quantity'] . "', `subtract` = '" . (int)$data['subtract'] . "', `price` = '" . (float)$data['price'] . "', `price_prefix` = '" . $this->db->escape($data['price_prefix']) . "', `points` = '" . (int)$data['points'] . "', `points_prefix` = '" . $this->db->escape($data['points_prefix']) . "', `weight` = '" . (float)$data['weight'] . "', `weight_prefix` = '" . $this->db->escape($data['weight_prefix']) . "'";
 
+		// ELC: POS barcode of this option value (column added by catalog/sync)
+		if (isset($data['sku']) && $this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "product_option_value` LIKE 'sku'")->num_rows) {
+			$sql .= ", `sku` = '" . $this->db->escape(trim((string)$data['sku'])) . "'";
+		}
+
 		$this->db->query($sql);
 
 		return $this->db->getLastId();
