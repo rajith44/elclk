@@ -18,6 +18,14 @@ class Sync extends \Opencart\System\Engine\Controller {
 		// Runs on every load: the tables predate these settings, so an install that
 		// already has the tables would otherwise never get them.
 		$this->installSettings();
+
+		// ELC: option values (100g / 200g ...) are separate POS items with their own barcode, so
+		// they get a SKU of their own (entered on the product form) for the sync to match
+		$query = $this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "product_option_value` LIKE 'sku'");
+
+		if (!$query->num_rows) {
+			$this->db->query("ALTER TABLE `" . DB_PREFIX . "product_option_value` ADD `sku` VARCHAR(64) NOT NULL DEFAULT '' AFTER `option_value_id`, ADD INDEX `sku` (`sku`)");
+		}
 	}
 
 	/**
@@ -245,6 +253,8 @@ class Sync extends \Opencart\System\Engine\Controller {
 		}
 
 		if (!isset($json['error'])) {
+			$this->checkInstall();
+
 			$this->load->model('catalog/sync');
 			$this->load->model('catalog/product');
 
@@ -261,6 +271,9 @@ class Sync extends \Opencart\System\Engine\Controller {
 			$skipped_items = 0;
 			$error_count = 0;
 			$errors = [];
+
+			// products whose option values were synced; their stock is the sum of those values
+			$option_products = [];
 
 			try {
 				// POS API call
@@ -356,6 +369,47 @@ class Sync extends \Opencart\System\Engine\Controller {
 						continue;
 					}
 
+					// ELC: a barcode set on option values (e.g. the 100g size) updates that value's stock and price
+					$product_options = $this->model_catalog_sync->getProductOptionsBySKU($sku);
+
+					if (count($product_options) > 1) {
+						$skipped_items++;
+						$this->model_catalog_sync->addSyncLogDetail($sync_log_id, [
+							'sku' => $sku,
+							'product_name' => $name,
+							'action' => 'skipped',
+							'message' => sprintf('SKU is used by %d product option values (product IDs %s) - fix the duplicate SKU', count($product_options), implode(', ', array_unique(array_column($product_options, 'product_id'))))
+						]);
+						continue;
+					}
+
+					if ($product_options) {
+						$product_option = $product_options[0];
+
+						$old_qty = (int)$product_option['quantity'];
+						$old_price_opt = (float)$product_option['price'];
+
+						// a "+" option price is the full price of that size (old-site pricing rule), so only those follow the POS price
+						$new_price_opt = ($price > 0 && in_array($product_option['price_prefix'], ['+', ''])) ? $price : 0;
+
+						$this->model_catalog_sync->updateProductOptionQuantity((int)$product_option['product_option_value_id'], $stock, $new_price_opt);
+
+						$option_products[(int)$product_option['product_id']] = true;
+
+						$updated_options++;
+
+						$this->model_catalog_sync->addSyncLogDetail($sync_log_id, [
+							'sku' => $sku,
+							'product_name' => trim(($product_option['product_name'] ?? '') . ' - ' . ($product_option['option_value_name'] ?? '')),
+							'action' => 'updated_option',
+							'message' => 'Product option updated',
+							'old_quantity' => $old_qty,
+							'new_quantity' => $stock,
+							'old_price' => $old_price_opt,
+							'new_price' => $new_price_opt ?: $old_price_opt
+						]);
+					}
+
 					// Check if product exists by SKU
 					$products = $this->model_catalog_sync->getProductsBySKU($sku);
 
@@ -404,38 +458,20 @@ class Sync extends \Opencart\System\Engine\Controller {
 							'old_price' => $old_price,
 							'new_price' => $price
 						]);
-					} else {
-						// Check if SKU exists in product options
-						$product_option = $this->model_catalog_sync->getProductOptionBySKU($sku);
-
-						if ($product_option && !empty($product_option['product_option_value_id'])) {
-							$old_qty = (int)$product_option['quantity'];
-							$old_price_opt = (float)$product_option['price'];
-
-							$this->model_catalog_sync->updateProductOptionQuantity($product_option['product_option_value_id'], $stock, $price);
-
-							$updated_options++;
-
-							$this->model_catalog_sync->addSyncLogDetail($sync_log_id, [
-								'sku' => $sku,
-								'product_name' => $product_option['product_name'] ?? '',
-								'action' => 'updated_option',
-								'message' => 'Product option updated',
-								'old_quantity' => $old_qty,
-								'new_quantity' => $stock,
-								'old_price' => $old_price_opt,
-								'new_price' => $price
-							]);
-						} else {
-							$skipped_items++;
-							$this->model_catalog_sync->addSyncLogDetail($sync_log_id, [
-								'sku' => $sku,
-								'product_name' => $name,
-								'action' => 'skipped',
-								'message' => 'Product not found in database'
-							]);
-						}
+					} elseif (!$product_options) {
+						$skipped_items++;
+						$this->model_catalog_sync->addSyncLogDetail($sync_log_id, [
+							'sku' => $sku,
+							'product_name' => $name,
+							'action' => 'skipped',
+							'message' => 'Product not found in database'
+						]);
 					}
+				}
+
+				// ELC: the product page and cart check the product's own stock too, so it becomes the total of its synced sizes
+				foreach (array_keys($option_products) as $product_id) {
+					$this->model_catalog_sync->updateProductQuantityFromOptions($product_id);
 				}
 
 				$end_time = microtime(true);

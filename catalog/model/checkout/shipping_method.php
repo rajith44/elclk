@@ -23,7 +23,14 @@ class ShippingMethod extends \Opencart\System\Engine\Model {
 
 		$results = $this->model_setting_extension->getExtensionsByType('shipping');
 
+		// ELC: a product that can't be shipped in the cart means Store Pickup only
+		$pickup_only = $this->cart->getNoShippingCount() > 0;
+
 		foreach ($results as $result) {
+			if ($pickup_only && $result['code'] != 'pickup') {
+				continue;
+			}
+
 			if ($this->config->get('shipping_' . $result['code'] . '_status')) {
 				$this->load->model('extension/' . $result['extension'] . '/shipping/' . $result['code']);
 

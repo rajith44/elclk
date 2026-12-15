@@ -180,6 +180,14 @@ class Payhere extends \Opencart\System\Engine\Controller {
 			$map[11] = ['payhere_text_payment_refunded', 'bg-info text-dark'];
 			$map[12] = ['payhere_text_payment_refunded', 'bg-info text-dark'];
 
+			// Denied / Expired / Voided: no payment was taken. Voided is what staff set on abandoned
+			// checkout attempts (the customer left PayHere or the card was declined), which showed as "Paid"
+			foreach ([8, 14, 16] as $unpaid_status_id) {
+				if (!isset($map[$unpaid_status_id])) {
+					$map[$unpaid_status_id] = ['payhere_text_payment_not_paid', 'bg-secondary'];
+				}
+			}
+
 			if (isset($map[$status_id])) {
 				return [$this->language->get($map[$status_id][0]), $map[$status_id][1]];
 			}

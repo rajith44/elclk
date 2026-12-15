@@ -102,6 +102,9 @@ class ShippingMethod extends \Opencart\System\Engine\Controller {
 
 
         if($update_method){
+            // ELC: refresh the "can't be shipped" notice when the cart changes
+            $this->model_extension_ajax_quick_checkout_ajax_quick_checkout_store->updateState(array('language','shipping_method','text_description'), $this->getPickupNotice());
+
             $state = $this->model_extension_ajax_quick_checkout_ajax_quick_checkout_store->getState();
             if($this->hasShipping()){
                 $update['session']['shipping_methods'] = $this->getShippingMethods();
@@ -205,6 +208,7 @@ class ShippingMethod extends \Opencart\System\Engine\Controller {
 
         $this->load->language('checkout/shipping_method');
         $result['heading_title'] = $this->language->get('heading_title');
+        $result['text_description'] = $this->getPickupNotice();
 
         $language = $this->model_extension_ajax_quick_checkout_ajax_quick_checkout_store->getLanguage();
         if(isset($language['shipping_method'])){
@@ -246,6 +250,22 @@ class ShippingMethod extends \Opencart\System\Engine\Controller {
         $new_shipping_methods = !empty($new_shipping_methods) ? $new_shipping_methods : '';
 
         return $new_shipping_methods;
+    }
+
+    /**
+     * ELC: notice shown above the shipping options while the cart holds products that
+     * can't be shipped (only Store Pickup is offered then); empty otherwise.
+     */
+    private function getPickupNotice(){
+        $count = $this->cart->getNoShippingCount();
+
+        if(!$count){
+            return '';
+        }
+
+        $this->load->language('checkout/shipping_method');
+
+        return '<span style="display:block; padding:8px 10px; background:#fdecf3; border-left:3px solid #c2185b; color:#8a1040;">' . sprintf($this->language->get('text_pickup_only'), $count) . '</span>';
     }
 
     private function hasShipping(){

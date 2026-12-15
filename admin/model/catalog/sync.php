@@ -74,6 +74,43 @@ class Sync extends \Opencart\System\Engine\Model {
 	}
 
 	/**
+	 * Get Product Option Values by SKU
+	 *
+	 * ELC: every option value carrying this POS barcode, so the caller can refuse a duplicate.
+	 *
+	 * @param string $sku
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function getProductOptionsBySKU(string $sku): array {
+		$query = $this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "product_option_value` LIKE 'sku'");
+
+		if (!$query->num_rows || trim($sku) === '') {
+			return [];
+		}
+
+		$query = $this->db->query("SELECT pov.`product_option_value_id`, pov.`product_id`, pov.`quantity`, pov.`price`, pov.`price_prefix`, pd.`name` AS product_name, ovd.`name` AS option_value_name FROM `" . DB_PREFIX . "product_option_value` pov
+			LEFT JOIN `" . DB_PREFIX . "product_description` pd ON (pov.`product_id` = pd.`product_id` AND pd.`language_id` = '" . (int)$this->config->get('config_language_id') . "')
+			LEFT JOIN `" . DB_PREFIX . "option_value_description` ovd ON (pov.`option_value_id` = ovd.`option_value_id` AND ovd.`language_id` = '" . (int)$this->config->get('config_language_id') . "')
+			WHERE TRIM(pov.`sku`) = '" . $this->db->escape(trim($sku)) . "'");
+
+		return $query->rows;
+	}
+
+	/**
+	 * Update Product Quantity From Options
+	 *
+	 * ELC: set the product's stock to the total of its option values that have a POS barcode.
+	 *
+	 * @param int $product_id
+	 * @return void
+	 */
+	public function updateProductQuantityFromOptions(int $product_id): void {
+		$query = $this->db->query("SELECT SUM(GREATEST(`quantity`, 0)) AS `total` FROM `" . DB_PREFIX . "product_option_value` WHERE `product_id` = '" . (int)$product_id . "' AND TRIM(`sku`) != ''");
+
+		$this->db->query("UPDATE `" . DB_PREFIX . "product` SET `quantity` = '" . (int)$query->row['total'] . "', `date_modified` = NOW() WHERE `product_id` = '" . (int)$product_id . "'");
+	}
+
+	/**
 	 * Update Product Price
 	 *
 	 * @param int $product_id
