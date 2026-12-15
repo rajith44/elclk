@@ -623,7 +623,30 @@ class Cart {
 			}
 		}
 
-		return false;
+		// ELC: products with "Requires Shipping" off can't be delivered, only collected. The
+		// checkout used to skip the delivery step for them, so orders had no method at all
+		// (order 195000); they now need a method too, and only Store Pickup is quoted.
+		return $this->getNoShippingCount() > 0;
+	}
+
+	/**
+	 * Get No Shipping Count
+	 *
+	 * ELC: number of cart lines whose product has "Requires Shipping" off. While there is
+	 * any, only the Store Pickup method is offered at checkout.
+	 *
+	 * @return int
+	 */
+	public function getNoShippingCount(): int {
+		$count = 0;
+
+		foreach ($this->getProducts() as $product) {
+			if (!$product['shipping']) {
+				$count++;
+			}
+		}
+
+		return $count;
 	}
 
 	/**
