@@ -376,29 +376,42 @@ class Product extends \Opencart\System\Engine\Controller {
 					$product_option_value_data = [];
 
 					foreach ($option['product_option_value'] as $option_value) {
-						if (!$option_value['subtract'] || ($option_value['quantity'] > 0)) {
-							if ((($this->config->get('config_customer_price') && $this->customer->isLogged()) || !$this->config->get('config_customer_price')) && (float)$option_value['price']) {
-								$price = $this->currency->format($this->tax->calculate($option_value['price'], $product_info['tax_class_id'], $this->config->get('config_tax')), $this->session->data['currency']);
-							} else {
-								$price = false;
-							}
+						// ELC (2026-12-16): every option value is listed, with its stock. Stock OpenCart
+						// dropped a value whose stock had run out, so a sold-out size simply vanished;
+						// now it stays on the page, labelled "Out of stock" and disabled.
+						$option_value['out_of_stock'] = $option_value['subtract'] && (int)$option_value['quantity'] <= 0;
 
-							if ($option_value['image'] && is_file(DIR_IMAGE . html_entity_decode($option_value['image'], ENT_QUOTES, 'UTF-8'))) {
-								$image = $option_value['image'];
-							} else {
-								$image = '';
-							}
-
-							// ELC: a "+" price on a select/radio value is the full price for that size, so show it without the "+"
-							if ($price && $option_value['price_prefix'] == '+' && in_array($option['type'], ['select', 'radio'])) {
-								$option_value['price_prefix'] = '';
-							}
-
-							$product_option_value_data[] = [
-								'image' => $this->model_tool_image->resize($image, 50, 50),
-								'price' => $price
-							] + $option_value;
+						if (!$option_value['subtract']) {
+							$option_value['stock_text'] = '';
+						} elseif ($option_value['out_of_stock']) {
+							$option_value['stock_text'] = $this->language->get('text_option_out_of_stock');
+						} elseif ($this->config->get('config_stock_display')) {
+							$option_value['stock_text'] = sprintf($this->language->get('text_option_stock'), (int)$option_value['quantity']);
+						} else {
+							$option_value['stock_text'] = '';
 						}
+
+						if ((($this->config->get('config_customer_price') && $this->customer->isLogged()) || !$this->config->get('config_customer_price')) && (float)$option_value['price']) {
+							$price = $this->currency->format($this->tax->calculate($option_value['price'], $product_info['tax_class_id'], $this->config->get('config_tax')), $this->session->data['currency']);
+						} else {
+							$price = false;
+						}
+
+						if ($option_value['image'] && is_file(DIR_IMAGE . html_entity_decode($option_value['image'], ENT_QUOTES, 'UTF-8'))) {
+							$image = $option_value['image'];
+						} else {
+							$image = '';
+						}
+
+						// ELC: a "+" price on a select/radio value is the full price for that size, so show it without the "+"
+						if ($price && $option_value['price_prefix'] == '+' && in_array($option['type'], ['select', 'radio'])) {
+							$option_value['price_prefix'] = '';
+						}
+
+						$product_option_value_data[] = [
+							'image' => $this->model_tool_image->resize($image, 50, 50),
+							'price' => $price
+						] + $option_value;
 					}
 
 					$data['options'][] = ['product_option_value' => $product_option_value_data] + $option;
