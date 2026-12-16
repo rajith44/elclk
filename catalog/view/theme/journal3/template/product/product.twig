@@ -288,6 +288,13 @@
 
                 {% if options %}
                   <div class="product-options">
+                    <style>
+                      .product-options .elc-option-stock{display:block;font-size:11px;line-height:1.2;opacity:.75;margin-top:2px}
+                      .product-options .elc-option-oos{opacity:.45}
+                      .product-options .elc-option-oos label,.product-options .elc-option-oos input{cursor:not-allowed}
+                      .product-options .elc-option-oos .option-value{text-decoration:line-through}
+                      .product-options .elc-option-oos .elc-option-stock{text-decoration:none}
+                    </style>
                     <h3 class="options-title title">{{ text_option }}</h3>
                     {% for option in options %}
                       {% if option.type == 'select' %}
@@ -296,10 +303,10 @@
                           <select name="option[{{ option.product_option_id }}]" id="input-option{{ option.product_option_id }}" class="form-control">
                             <option value="">{{ text_select }}</option>
                             {% for option_value in option.product_option_value %}
-                              <option value="{{ option_value.product_option_value_id }}">{{ option_value.name }}
+                              <option value="{{ option_value.product_option_value_id }}"{% if option_value.out_of_stock %} disabled{% endif %}>{{ option_value.name }}
                                 {% if option_value.price and optionPrice %}
                                   ({{ option_value.price_prefix }}{{ option_value.price }})
-                                {% endif %} </option>
+                                {% endif %}{% if option_value.stock_text %} - {{ option_value.stock_text }}{% endif %} </option>
                             {% endfor %}
                           </select>
                           {% if journal3_is_oc4 %}
@@ -311,9 +318,9 @@
                         <div class="form-group{% if option.required %} required {% endif %} product-option-{{ option.type }} {% if journal3.get(stylePrefix ~ 'OptionsPushRadio') %}push-option{% endif %}">
                           <label class="control-label">{{ option.name }}</label>
                           <div id="input-option{{ option.product_option_id }}"> {% for option_value in option.product_option_value %}
-                              <div class="radio">
+                              <div class="radio{% if option_value.out_of_stock %} elc-option-oos{% endif %}">
                                 <label>
-                                  <input type="radio" name="option[{{ option.product_option_id }}]" value="{{ option_value.product_option_value_id }}" title="{{ option_value.name }}" aria-label="{{ option_value.name }}" />
+                                  <input type="radio" name="option[{{ option.product_option_id }}]" value="{{ option_value.product_option_value_id }}" title="{{ option_value.name }}" aria-label="{{ option_value.name }}"{% if option_value.out_of_stock %} disabled{% endif %} />
                                   <span class="option-wrapper {% if option_value.image %}push-option-image{% endif %}">
                     {% if option_value.image %} <img src="{{ option_value.image }}" srcset="{{ option_value.image }} 1x, {{ option_value.image2x }} 2x" width="{{ journal3_image_options_width }}" height="{{ journal3_image_options_height }}" alt="{{ option_value.name }} {% if option_value.price and optionPrice %} {{ option_value.price_prefix }} {{ option_value.price }} {% endif %}" {% if journal3.is_desktop %}data-toggle="tooltip-hover" data-tooltip-class="push-tooltip" data-placement="{{ journal3.get(stylePrefix ~ 'PushTooltipPosition') }}"{% endif%} title="{{ option_value.name }} {% if option_value.price and optionPrice %} ({{ option_value.price_prefix }}{{ option_value.price }}) {% endif %}"> {% endif %}
                     <span class="option-value">
@@ -323,6 +330,7 @@
                         ({{ option_value.price_prefix }}{{ option_value.price }})
                       </span>
                       {% endif %}
+                      {% if option_value.stock_text %}<span class="elc-option-stock">{{ option_value.stock_text }}</span>{% endif %}
                   </span>
                   </span>
                                 </label>
@@ -337,9 +345,9 @@
                         <div class="form-group{% if option.required %} required {% endif %} product-option-{{ option.type }} {% if journal3.get(stylePrefix ~ 'OptionsPushCheckbox') %}push-option{% endif %}">
                           <label class="control-label">{{ option.name }}</label>
                           <div id="input-option{{ option.product_option_id }}"> {% for option_value in option.product_option_value %}
-                              <div class="checkbox">
+                              <div class="checkbox{% if option_value.out_of_stock %} elc-option-oos{% endif %}">
                                 <label>
-                                  <input type="checkbox" name="option[{{ option.product_option_id }}][]" value="{{ option_value.product_option_value_id }}" title="{{ option_value.name }}" aria-label="{{ option_value.name }}" />
+                                  <input type="checkbox" name="option[{{ option.product_option_id }}][]" value="{{ option_value.product_option_value_id }}" title="{{ option_value.name }}" aria-label="{{ option_value.name }}"{% if option_value.out_of_stock %} disabled{% endif %} />
                                   <span class="option-wrapper {% if option_value.image %}push-option-image{% endif %}">
                     {% if option_value.image %} <img src="{{ option_value.image }}" srcset="{{ option_value.image }} 1x, {{ option_value.image2x }} 2x" width="{{ journal3_image_options_width }}" height="{{ journal3_image_options_height }}" alt="{{ option_value.name }} {% if option_value.price and optionPrice %} {{ option_value.price_prefix }} {{ option_value.price }} {% endif %}" {% if journal3.is_desktop %}data-toggle="tooltip-hover" data-tooltip-class="push-tooltip" data-placement="{{ journal3.get(stylePrefix ~ 'PushTooltipPosition') }}"{% endif%} title="{{ option_value.name }} {% if option_value.price and optionPrice %} ({{ option_value.price_prefix }}{{ option_value.price }}) {% endif %}"> {% endif %}
                     <span class="option-value">
@@ -347,6 +355,7 @@
                       {% if option_value.price and optionPrice %}
                         <span class="option-price">({{ option_value.price_prefix }}{{ option_value.price }})</span>
                       {% endif %}
+                      {% if option_value.stock_text %}<span class="elc-option-stock">{{ option_value.stock_text }}</span>{% endif %}
                   </span>
                   </span>
                                 </label>
