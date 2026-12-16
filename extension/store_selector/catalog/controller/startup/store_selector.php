@@ -96,6 +96,16 @@ class StoreSelector extends \Opencart\System\Engine\Controller {
 
 		}
 
+		// ELC (2026-12-16): link-preview and search bots (WhatsApp, Facebook, Google ...) never
+		// carry the region cookie, so they were sent to the "Choose Your Store" page and every
+		// shared category/product link showed that page's title instead of the item and its
+		// image. Serve them the page they asked for, without choosing a region for them.
+		if ($this->isBot()) {
+
+			return;
+
+		}
+
 
 
 		if (!empty($this->request->get['change_location'])) {
@@ -221,6 +231,22 @@ class StoreSelector extends \Opencart\System\Engine\Controller {
 
 
 		$this->redirectToGateway();
+
+	}
+
+
+
+	/**
+
+	 * @return bool
+
+	 */
+
+	private function isBot(): bool {
+
+		$agent = (string)($this->request->server['HTTP_USER_AGENT'] ?? '');
+
+		return $agent !== '' && (bool)preg_match('/facebookexternalhit|facebot|meta-externalagent|whatsapp|twitterbot|linkedinbot|slackbot|telegrambot|discordbot|skypeuripreview|viber|pinterest|redditbot|embedly|iframely|applebot|googlebot|google-inspectiontool|adsbot-google|bingbot|duckduckbot|yandex|baiduspider|snapchat/i', $agent);
 
 	}
 
