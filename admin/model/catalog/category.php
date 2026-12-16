@@ -218,18 +218,32 @@ class Category extends \Opencart\System\Engine\Model {
 			// Replace path with new parents
 			$path = implode('_', [$path_new, substr($result['value'], strlen($path_old) + 1)]);
 
-			// Replace keyword with new parents
-			$keyword = implode('/', [
-				$seo_urls[$result['store_id']][$result['language_id']][$path_new], oc_substr(
-					$result['keyword'],
-					oc_strlen($keywords_old[$result['store_id']][$result['language_id']]) + 1
-				)
-			]);
+			// Replace keyword with new parents.
+			// ELC (2026-12-16): stock OpenCart cut strlen(old parent keyword) + 1 characters off the
+			// front of every child keyword, assuming each one starts with "<old parent keyword>/".
+			// Keywords migrated from the old site do not (or the parent had none), so the cut left
+			// them empty or as a fragment ("er-toppers"), and ten subcategories of "Edible Sprinkles"
+			// ended up sharing one URL that opened the parent. Only strip a prefix that is really
+			// there; otherwise keep the child's own keyword as its last part.
+			$old_parent_keyword = (string)($keywords_old[$result['store_id']][$result['language_id']] ?? '');
+			$new_parent_keyword = (string)($seo_urls[$result['store_id']][$result['language_id']][$path_new] ?? '');
 
-			$seo_urls[$result['store_id']][$result['language_id']][$path] = $keyword;
+			if ($old_parent_keyword !== '' && str_starts_with($result['keyword'], $old_parent_keyword . '/')) {
+				$own_keyword = oc_substr($result['keyword'], oc_strlen($old_parent_keyword) + 1);
+			} else {
+				$own_keyword = $result['keyword'];
+			}
 
 			// Delete old childs keywords from oc_seo_url table
 			$this->model_design_seo_url->deleteSeoUrlsByKeyValue('path', str_replace('_', '\_', $result['value']));
+
+			// A child with nothing of its own left keeps no keyword (it links by ?path= and still works)
+			// rather than getting "<parent>/", which would send it to the parent's page.
+			if (trim($own_keyword, '/') === '') {
+				continue;
+			}
+
+			$seo_urls[$result['store_id']][$result['language_id']][$path] = $new_parent_keyword !== '' ? $new_parent_keyword . '/' . trim($own_keyword, '/') : trim($own_keyword, '/');
 		}
 
 		// Delete old category keywords from oc_seo_url table
