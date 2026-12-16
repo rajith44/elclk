@@ -65,6 +65,8 @@ Routes follow `extension/<code>/<type>/<name>` and, for events, `extension/<code
 
 [extension/store_selector/catalog/controller/startup/store_selector.php](extension/store_selector/catalog/controller/startup/store_selector.php) is registered in `oc_startup` and executes before every controller. It resolves a region from cookie, host, or IP geolocation and **may issue a redirect**. It carries an explicit route allowlist (the gateway/select routes, `contact`, maintenance, `error/not_found`) plus a blanket skip for `api/*`.
 
+Link-preview and search bots (WhatsApp, Facebook, Telegram, Viber, Google, Bing ... matched by User-Agent in `isBot()`) are let through without a redirect or a region cookie (2026-12-16). Before that every shared category/product link previewed as the "Choose Your Store" page instead of the item and its `og:image`, and search engines only saw the gateway. If a new preview service shows the store chooser, add its User-Agent to that regex.
+
 If you add a route that must be reachable before a region is chosen — a webhook, a callback, an AJAX endpoint — **add it to the `$ignore` array**, or it will be redirected to the region gateway and break.
 
 Note: these source files were saved with doubled blank lines between every statement. That is cosmetic, not a corrupted file.
