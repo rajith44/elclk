@@ -362,7 +362,10 @@ class ControllerJournal3Seo extends Controller {
 
 						if ($category_info) {
 							static::$tags['title'] = $category_info['name'];
-							static::$tags['url'] = $this->journal3_url->link('product/category', 'path=' . $id);
+							// ELC (2026-12-17): use the full category path (e.g. 12_45_279) so og:url gets the SEO link;
+							// SEO keywords are stored per full path, the leaf id alone gave catalog?path=279.
+							$path = preg_replace('/[^0-9_]/', '', (string)($this->request->get['path'] ?? ''));
+							static::$tags['url'] = $this->journal3_url->link('product/category', 'path=' . ($path !== '' ? $path : $id));
 							static::$tags['image'] = $category_info['image'];
 							static::$tags['description'] = trim(\Journal3\Utils\Str::utf8_substr(strip_tags(html_entity_decode($category_info['description'], ENT_QUOTES, 'UTF-8')), 0, 300));
 							static::$tags['category_description'] = html_entity_decode($category_info['description'], ENT_QUOTES, 'UTF-8');
