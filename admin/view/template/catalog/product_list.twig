@@ -16,10 +16,12 @@
       <tbody>
         {% if products %}
           {% for product in products %}
-            <tr class="{% if not product.variant %}table-warning{% endif %} {% if not product.status %}opacity-50{% endif %}">
+            <tr class="{% if not product.variant %}table-warning{% endif %} {% if product.status != 1 %}opacity-50{% endif %}">
               <td class="text-center"><input type="checkbox" name="selected[]" value="{{ product.product_id }}" class="form-check-input"/></td>
               <td class="text-center"><img src="{{ product.image }}" alt="{{ product.name }}" class="img-thumbnail"/></td>
-              <td>{{ product.name }}</td>
+              <td>{{ product.name }}{% if product.status != 1 and product.status_name %}
+                  <br/><span class="badge {% if product.status == 3 %}bg-primary{% else %}bg-secondary{% endif %}">{{ product.status_name }}</span>
+                {% endif %}</td>
               <td class="d-none d-lg-table-cell">{{ product.model }}</td>
               <td class="d-none d-lg-table-cell">{{ product.sku }}</td>
               <td class="text-end">

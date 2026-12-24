@@ -56,7 +56,7 @@ class Product extends \Opencart\System\Engine\Model {
 	 * $product_id = $this->model_catalog_product->addProduct($product_data);
 	 */
 	public function addProduct(array $data): int {
-		$this->db->query("INSERT INTO `" . DB_PREFIX . "product` SET `master_id` = '" . (int)$data['master_id'] . "', `model` = '" . $this->db->escape((string)$data['model']) . "', `location` = '" . $this->db->escape((string)$data['location']) . "', `variant` = '" . $this->db->escape(!empty($data['variant']) ? json_encode($data['variant']) : '') . "', `override` = '" . $this->db->escape(!empty($data['override']) ? json_encode($data['override']) : '') . "', `quantity` = '" . (int)$data['quantity'] . "', `minimum` = '" . (int)$data['minimum'] . "', `subtract` = '" . (isset($data['subtract']) ? (bool)$data['subtract'] : 0) . "', `stock_status_id` = '" . (int)$data['stock_status_id'] . "', `date_available` = '" . $this->db->escape((string)$data['date_available']) . "', `manufacturer_id` = '" . (int)$data['manufacturer_id'] . "', `shipping` = '" . (isset($data['shipping']) ? (bool)$data['shipping'] : 0) . "', `price` = '" . (float)$data['price'] . "', `points` = '" . (int)$data['points'] . "', `weight` = '" . (float)$data['weight'] . "', `weight_class_id` = '" . (int)$data['weight_class_id'] . "', `length` = '" . (float)$data['length'] . "', `width` = '" . (float)$data['width'] . "', `height` = '" . (float)$data['height'] . "', `length_class_id` = '" . (int)$data['length_class_id'] . "', `status` = '" . (bool)($data['status'] ?? 0) . "', `tax_class_id` = '" . (int)$data['tax_class_id'] . "', `sort_order` = '" . (int)$data['sort_order'] . "', `date_added` = NOW(), `date_modified` = NOW()");
+		$this->db->query("INSERT INTO `" . DB_PREFIX . "product` SET `master_id` = '" . (int)$data['master_id'] . "', `model` = '" . $this->db->escape((string)$data['model']) . "', `location` = '" . $this->db->escape((string)$data['location']) . "', `variant` = '" . $this->db->escape(!empty($data['variant']) ? json_encode($data['variant']) : '') . "', `override` = '" . $this->db->escape(!empty($data['override']) ? json_encode($data['override']) : '') . "', `quantity` = '" . (int)$data['quantity'] . "', `minimum` = '" . (int)$data['minimum'] . "', `subtract` = '" . (isset($data['subtract']) ? (bool)$data['subtract'] : 0) . "', `stock_status_id` = '" . (int)$data['stock_status_id'] . "', `date_available` = '" . $this->db->escape((string)$data['date_available']) . "', `manufacturer_id` = '" . (int)$data['manufacturer_id'] . "', `shipping` = '" . (isset($data['shipping']) ? (bool)$data['shipping'] : 0) . "', `price` = '" . (float)$data['price'] . "', `points` = '" . (int)$data['points'] . "', `weight` = '" . (float)$data['weight'] . "', `weight_class_id` = '" . (int)$data['weight_class_id'] . "', `length` = '" . (float)$data['length'] . "', `width` = '" . (float)$data['width'] . "', `height` = '" . (float)$data['height'] . "', `length_class_id` = '" . (int)$data['length_class_id'] . "', `status` = '" . (int)($data['status'] ?? 0) . "', `tax_class_id` = '" . (int)$data['tax_class_id'] . "', `sort_order` = '" . (int)$data['sort_order'] . "', `date_added` = NOW(), `date_modified` = NOW()");
 
 		$product_id = $this->db->getLastId();
 
@@ -239,7 +239,7 @@ class Product extends \Opencart\System\Engine\Model {
 	 * $this->model_catalog_product->editProduct($product_id, $product_data);
 	 */
 	public function editProduct(int $product_id, array $data): void {
-		$this->db->query("UPDATE `" . DB_PREFIX . "product` SET `model` = '" . $this->db->escape((string)$data['model']) . "', `location` = '" . $this->db->escape((string)$data['location']) . "', `variant` = '" . $this->db->escape(!empty($data['variant']) ? json_encode($data['variant']) : '') . "', `override` = '" . $this->db->escape(!empty($data['override']) ? json_encode($data['override']) : '') . "', `quantity` = '" . (int)$data['quantity'] . "', `minimum` = '" . (int)$data['minimum'] . "', `subtract` = '" . (isset($data['subtract']) ? (bool)$data['subtract'] : 0) . "', `stock_status_id` = '" . (int)$data['stock_status_id'] . "', `image` = '" . $this->db->escape((string)$data['image']) . "', `date_available` = '" . $this->db->escape((string)$data['date_available']) . "', `manufacturer_id` = '" . (int)$data['manufacturer_id'] . "', `shipping` = '" . (isset($data['shipping']) ? (bool)$data['shipping'] : 0) . "', `price` = '" . (float)$data['price'] . "', `points` = '" . (int)$data['points'] . "', `weight` = '" . (float)$data['weight'] . "', `weight_class_id` = '" . (int)$data['weight_class_id'] . "', `length` = '" . (float)$data['length'] . "', `width` = '" . (float)$data['width'] . "', `height` = '" . (float)$data['height'] . "', `length_class_id` = '" . (int)$data['length_class_id'] . "', `status` = '" . (bool)($data['status'] ?? 0) . "', `tax_class_id` = '" . (int)$data['tax_class_id'] . "', `sort_order` = '" . (int)$data['sort_order'] . "', `date_modified` = NOW() WHERE `product_id` = '" . (int)$product_id . "'");
+		$this->db->query("UPDATE `" . DB_PREFIX . "product` SET `model` = '" . $this->db->escape((string)$data['model']) . "', `location` = '" . $this->db->escape((string)$data['location']) . "', `variant` = '" . $this->db->escape(!empty($data['variant']) ? json_encode($data['variant']) : '') . "', `override` = '" . $this->db->escape(!empty($data['override']) ? json_encode($data['override']) : '') . "', `quantity` = '" . (int)$data['quantity'] . "', `minimum` = '" . (int)$data['minimum'] . "', `subtract` = '" . (isset($data['subtract']) ? (bool)$data['subtract'] : 0) . "', `stock_status_id` = '" . (int)$data['stock_status_id'] . "', `image` = '" . $this->db->escape((string)$data['image']) . "', `date_available` = '" . $this->db->escape((string)$data['date_available']) . "', `manufacturer_id` = '" . (int)$data['manufacturer_id'] . "', `shipping` = '" . (isset($data['shipping']) ? (bool)$data['shipping'] : 0) . "', `price` = '" . (float)$data['price'] . "', `points` = '" . (int)$data['points'] . "', `weight` = '" . (float)$data['weight'] . "', `weight_class_id` = '" . (int)$data['weight_class_id'] . "', `length` = '" . (float)$data['length'] . "', `width` = '" . (float)$data['width'] . "', `height` = '" . (float)$data['height'] . "', `length_class_id` = '" . (int)$data['length_class_id'] . "', `status` = '" . (int)($data['status'] ?? 0) . "', `tax_class_id` = '" . (int)$data['tax_class_id'] . "', `sort_order` = '" . (int)$data['sort_order'] . "', `date_modified` = NOW() WHERE `product_id` = '" . (int)$product_id . "'");
 
 		// Description
 		$this->model_catalog_product->deleteDescriptions($product_id);
@@ -392,6 +392,20 @@ class Product extends \Opencart\System\Engine\Model {
 	}
 
 	/**
+	 * Edit SKU
+	 *
+	 * ELC: oc_product.sku holds the POS barcode carried over from the old site.
+	 *
+	 * @param int    $product_id primary key of the product record
+	 * @param string $sku
+	 *
+	 * @return void
+	 */
+	public function editSku(int $product_id, string $sku): void {
+		$this->db->query("UPDATE `" . DB_PREFIX . "product` SET `sku` = '" . $this->db->escape(trim($sku)) . "' WHERE `product_id` = '" . (int)$product_id . "'");
+	}
+
+	/**
 	 * Copy Product
 	 *
 	 * @param int $product_id primary key of the product record
@@ -415,10 +429,12 @@ class Product extends \Opencart\System\Engine\Model {
 			$product_data['sku'] = '';
 			$product_data['upc'] = '';
 			$product_data['rating'] = '0';
-			$product_data['status'] = '0';
+			// ELC: copies go to the "New" status (as on the old site) so staff can find them
+			$product_data['status'] = '3';
 
 			$product_data['product_attribute'] = $this->model_catalog_product->getAttributes($product_id);
-			$product_data['product_code'] = $this->model_catalog_product->getCodes($product_id);
+			// ELC: barcodes stay with the original, POS sync skips a barcode used twice
+			$product_data['product_code'] = array_filter($this->model_catalog_product->getCodes($product_id), fn(array $code): bool => !in_array(strtolower($code['code']), ['sku', 'upc']));
 			$product_data['product_category'] = $this->model_catalog_product->getCategories($product_id);
 			$product_data['product_description'] = $this->model_catalog_product->getDescriptions($product_id);
 			$product_data['product_discount'] = $this->model_catalog_product->getDiscounts($product_id);
@@ -438,6 +454,7 @@ class Product extends \Opencart\System\Engine\Model {
 				if (!empty($product_option['product_option_value'])) {
 					foreach ($product_option['product_option_value'] as $pov => $product_option_value) {
 						$product_data['product_option'][$po]['product_option_value'][$pov]['product_option_value_id'] = 0;
+						$product_data['product_option'][$po]['product_option_value'][$pov]['sku'] = '';
 					}
 				}
 			}
@@ -1033,7 +1050,7 @@ class Product extends \Opencart\System\Engine\Model {
 		}
 
 		if (!empty($data['filter_name'])) {
-			$sql .= " AND LCASE(`pd`.`name`) LIKE '" . $this->db->escape(oc_strtolower($data['filter_name']) . '%') . "'";
+			$sql .= $this->getNameFilter((string)$data['filter_name']);
 		}
 
 		if (!empty($data['filter_model'])) {
@@ -1087,6 +1104,11 @@ class Product extends \Opencart\System\Engine\Model {
 
 		if (isset($data['sort']) && in_array($data['sort'], $sort_data)) {
 			$sql .= " ORDER BY " . $data['sort'];
+		} elseif (!empty($data['filter_name'])) {
+			// ELC: autocomplete lists names starting with the typed text first
+			$name = $this->db->escape(addcslashes(oc_strtolower(trim((string)$data['filter_name'])), '\\%_'));
+
+			$sql .= " ORDER BY (LCASE(TRIM(`pd`.`name`)) LIKE '" . $name . "%') DESC, (LCASE(`pd`.`name`) LIKE '%" . $name . "%') DESC, `pd`.`name`";
 		} else {
 			$sql .= " ORDER BY `pd`.`name`";
 		}
@@ -1121,6 +1143,26 @@ class Product extends \Opencart\System\Engine\Model {
 		}
 
 		return $product_data;
+	}
+
+	/**
+	 * Get Name Filter
+	 *
+	 * ELC: every typed word must be somewhere in the product name, in any order. Stock OpenCart
+	 * only matched names starting with the exact text.
+	 *
+	 * @param string $filter_name
+	 *
+	 * @return string
+	 */
+	protected function getNameFilter(string $filter_name): string {
+		$sql = '';
+
+		foreach (preg_split('/\s+/u', oc_strtolower($filter_name), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+			$sql .= " AND LCASE(`pd`.`name`) LIKE '%" . $this->db->escape(addcslashes($word, '\\%_')) . "%'";
+		}
+
+		return $sql;
 	}
 
 	/**
@@ -1166,7 +1208,7 @@ class Product extends \Opencart\System\Engine\Model {
 		}
 
 		if (!empty($data['filter_name'])) {
-			$sql .= " AND LCASE(`pd`.`name`) LIKE '" . $this->db->escape(oc_strtolower($data['filter_name']) . '%') . "'";
+			$sql .= $this->getNameFilter((string)$data['filter_name']);
 		}
 
 		if (!empty($data['filter_model'])) {

@@ -31,12 +31,12 @@ class ControllerJournal3Seo extends Controller {
 
 			$tags['og:image'] = array(
 				'type'    => 'property',
-				'content' => $this->journal3_image->resize(
+				'content' => $this->ogJpeg($this->journal3_image->resize(
 					static::getTags('image'),
 					$this->journal3->get('seoOpenGraphTagsImageDimensions.width'),
 					$this->journal3->get('seoOpenGraphTagsImageDimensions.height'),
 					$this->journal3->get('seoOpenGraphTagsImageDimensions.resize')
-				),
+				)),
 			);
 
 			$tags['og:image:width'] = array(
@@ -244,6 +244,50 @@ class ControllerJournal3Seo extends Controller {
 		}
 
 		return implode(PHP_EOL, $jsons);
+	}
+
+	/**
+	 * ELC (2026-12-17): WhatsApp drops og:image files over ~300 KB, and many category/product
+	 * images are large PNGs (e.g. 450 KB), so shared links showed no picture. When the resized
+	 * image is too big, serve a JPEG copy (white background) saved next to it in image/cache.
+	 */
+	private function ogJpeg($url) {
+		$pos = is_string($url) ? strpos($url, '/image/cache/') : false;
+
+		if ($pos === false || !function_exists('imagejpeg')) {
+			return $url;
+		}
+
+		$rel = substr($url, $pos + strlen('/image/'));
+		$file = DIR_IMAGE . rawurldecode($rel);
+
+		if (!is_file($file) || filesize($file) <= 300000 || preg_match('/\.jpe?g$/i', $file)) {
+			return $url;
+		}
+
+		$jpg_rel = preg_replace('/\.[a-z0-9]+$/i', '', $rel) . '-og.jpg';
+		$jpg = DIR_IMAGE . rawurldecode($jpg_rel);
+
+		if (!is_file($jpg) || filemtime($jpg) < filemtime($file)) {
+			$src = @imagecreatefromstring((string)file_get_contents($file));
+
+			if (!$src) {
+				return $url;
+			}
+
+			$out = imagecreatetruecolor(imagesx($src), imagesy($src));
+			imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+			imagecopy($out, $src, 0, 0, 0, 0, imagesx($src), imagesy($src));
+			$saved = imagejpeg($out, $jpg, 85);
+			imagedestroy($src);
+			imagedestroy($out);
+
+			if (!$saved) {
+				return $url;
+			}
+		}
+
+		return substr($url, 0, $pos + strlen('/image/')) . $jpg_rel;
 	}
 
 	public function getTags($tag) {

@@ -6,6 +6,9 @@ $_['heading_title']              = 'Products';
 $_['text_success']               = 'Success: You have modified products!';
 $_['text_variant']               = 'Please note because this is a variant product you must override the <a href="%s" target="_blank" class="alert-link">master product</a> data. Otherwise the data will get replaced with the <a href="%s" target="_blank" class="alert-link">master product</a> data when saved.';
 $_['text_list']                  = 'Product List';
+$_['text_status_new']            = 'New';
+$_['text_status_printed_cake']   = 'Printed Cake';
+$_['text_status_out_of_stock']   = 'Out of Stock';
 $_['text_add']                   = 'Add Product';
 $_['text_edit']                  = 'Edit Product';
 $_['text_variant_add']           = 'Add Variant';
@@ -116,6 +119,7 @@ $_['entry_layout']               = 'Layout Override';
 $_['entry_subscription']         = 'Subscription Plan';
 
 // Help
+$_['help_sku']                   = 'The POS barcode. POS Sync uses it to update this product. If each size has its own barcode, enter those on the Option tab instead.';
 $_['help_tag']                   = 'Comma separated';
 $_['help_minimum']               = 'Force a minimum ordered amount';
 $_['help_stock_status']          = 'Status shown when a product is out of stock';
@@ -132,6 +136,7 @@ $_['error_warning']              = 'Warning: Please check the form carefully for
 $_['error_permission']           = 'Warning: You do not have permission to modify products!';
 $_['error_name']                 = 'Product Name must be greater than 1 and less than 255 characters!';
 $_['error_meta_title']           = 'Meta Title must be greater than 1 and less than 255 characters!';
+$_['error_sku']                  = 'SKU must be 64 characters or less!';
 $_['error_model']                = 'Product Model must be greater than 1 and less than 64 characters!';
 $_['error_keyword']              = 'SEO URL must be between 1 and 64 characters!';
 $_['error_keyword_exists']       = 'SEO URL must be unique!';
