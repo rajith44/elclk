@@ -1059,7 +1059,7 @@ class Product extends \Opencart\System\Engine\Model {
 
 		// ELC: SKU filter (contains match, so part of a barcode is enough)
 		if (!empty($data['filter_sku'])) {
-			$sql .= " AND LCASE(`p`.`sku`) LIKE '" . $this->db->escape('%' . oc_strtolower(trim($data['filter_sku'])) . '%') . "'";
+			$sql .= $this->getSkuFilter((string)$data['filter_sku']);
 		}
 
 		if (isset($data['filter_category_id']) && $data['filter_category_id'] !== '') {
@@ -1146,6 +1146,27 @@ class Product extends \Opencart\System\Engine\Model {
 	}
 
 	/**
+	 * Get SKU Filter
+	 *
+	 * ELC: matches part of the product's own barcode or of one of its option values' (sizes) barcodes.
+	 *
+	 * @param string $filter_sku
+	 *
+	 * @return string
+	 */
+	protected function getSkuFilter(string $filter_sku): string {
+		$sku = $this->db->escape(addcslashes(oc_strtolower(trim($filter_sku)), '\\%_'));
+
+		$sql = "LCASE(`p`.`sku`) LIKE '%" . $sku . "%'";
+
+		if ($this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "product_option_value` LIKE 'sku'")->num_rows) {
+			$sql .= " OR `p`.`product_id` IN (SELECT `pov`.`product_id` FROM `" . DB_PREFIX . "product_option_value` `pov` WHERE LCASE(`pov`.`sku`) LIKE '%" . $sku . "%')";
+		}
+
+		return " AND (" . $sql . ")";
+	}
+
+	/**
 	 * Get Name Filter
 	 *
 	 * ELC: every typed word must be somewhere in the product name, in any order. Stock OpenCart
@@ -1217,7 +1238,7 @@ class Product extends \Opencart\System\Engine\Model {
 
 		// ELC: SKU filter (contains match, so part of a barcode is enough)
 		if (!empty($data['filter_sku'])) {
-			$sql .= " AND LCASE(`p`.`sku`) LIKE '" . $this->db->escape('%' . oc_strtolower(trim($data['filter_sku'])) . '%') . "'";
+			$sql .= $this->getSkuFilter((string)$data['filter_sku']);
 		}
 
 		if (isset($data['filter_category_id']) && $data['filter_category_id'] !== '') {

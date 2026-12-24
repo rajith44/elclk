@@ -88,10 +88,20 @@ class Sync extends \Opencart\System\Engine\Model {
 			return [];
 		}
 
-		$query = $this->db->query("SELECT pov.`product_option_value_id`, pov.`product_id`, pov.`quantity`, pov.`price`, pov.`price_prefix`, pd.`name` AS product_name, ovd.`name` AS option_value_name FROM `" . DB_PREFIX . "product_option_value` pov
+		$query = $this->db->query("SELECT pov.`product_option_value_id`, pov.`product_id`, pov.`quantity`, pov.`price`, pov.`price_prefix`, p.`status`, pd.`name` AS product_name, ovd.`name` AS option_value_name FROM `" . DB_PREFIX . "product_option_value` pov
+			INNER JOIN `" . DB_PREFIX . "product` p ON (pov.`product_id` = p.`product_id`)
 			LEFT JOIN `" . DB_PREFIX . "product_description` pd ON (pov.`product_id` = pd.`product_id` AND pd.`language_id` = '" . (int)$this->config->get('config_language_id') . "')
 			LEFT JOIN `" . DB_PREFIX . "option_value_description` ovd ON (pov.`option_value_id` = ovd.`option_value_id` AND ovd.`language_id` = '" . (int)$this->config->get('config_language_id') . "')
 			WHERE TRIM(pov.`sku`) = '" . $this->db->escape(trim($sku)) . "'");
+
+		// ELC: hidden copies (e.g. status Printed Cake) share barcodes with the product on sale; that one wins
+		if ($query->num_rows > 1) {
+			$enabled = array_values(array_filter($query->rows, fn(array $row): bool => $row['status'] == 1));
+
+			if (count($enabled) == 1) {
+				return $enabled;
+			}
+		}
 
 		return $query->rows;
 	}
