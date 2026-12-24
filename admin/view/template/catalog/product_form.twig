@@ -165,6 +165,14 @@
                   </div>
                 </div>
                 <div class="row mb-3">
+                  <label for="input-sku" class="col-sm-2 col-form-label">{{ entry_sku }}</label>
+                  <div class="col-sm-10">
+                    <input type="text" name="sku" value="{{ sku }}" placeholder="{{ entry_sku }}" id="input-sku" maxlength="64" class="form-control"/>
+                    <div id="error-sku" class="invalid-feedback"></div>
+                    <div class="form-text">{{ help_sku }}</div>
+                  </div>
+                </div>
+                <div class="row mb-3">
                   <label class="col-sm-2 col-form-label">{{ entry_product_code }}</label>
                   <div class="col-sm-10">
                     <div class="input-group">
@@ -444,9 +452,11 @@
                   <label class="col-sm-2 col-form-label">{{ entry_status }}</label>
                   <div class="col-sm-10">
                     <div class="input-group">
-                      <div class="form-check form-switch form-switch-lg">
-                        <input type="hidden" name="status" value="0"/> <input type="checkbox" name="status" value="1" id="input-status" class="form-check-input"{% if status %} checked{% endif %}/>
-                      </div>
+                      <select name="status" id="input-status" class="form-select">
+                        {% for key, name in product_statuses %}
+                          <option value="{{ key }}"{% if status == key %} selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                      </select>
                       {% if master_id %}
                         <div class="input-group-text">
                           <div class="form-check form-switch">

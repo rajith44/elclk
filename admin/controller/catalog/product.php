@@ -173,6 +173,8 @@ class Product extends \Opencart\System\Engine\Controller {
 		$data['filter_quantity_from'] = $filter_quantity_from;
 		$data['filter_quantity_to'] = $filter_quantity_to;
 		$data['filter_status'] = $filter_status;
+
+		$data['product_statuses'] = $this->getStatuses();
 		$data['filter_category'] = '';
 		$data['filter_manufacturer'] = '';
 
@@ -367,6 +369,8 @@ class Product extends \Opencart\System\Engine\Controller {
 
 		$this->load->model('catalog/product');
 
+		$product_statuses = $this->getStatuses();
+
 		// Image
 		$this->load->model('tool/image');
 
@@ -395,6 +399,7 @@ class Product extends \Opencart\System\Engine\Controller {
 				'image'   => $this->model_tool_image->resize($image, 40, 40),
 				'price'   => $this->currency->format($result['price'], $this->config->get('config_currency')),
 				'special' => $special,
+				'status_name' => $product_statuses[(int)$result['status']] ?? '',
 				'edit'    => $this->url->link('catalog/product.form', 'user_token=' . $this->session->data['user_token'] . '&product_id=' . $result['product_id'] . ($result['master_id'] ? '&master_id=' . $result['master_id'] : '') . $url),
 				'variant' => (!$result['master_id'] ? $this->url->link('catalog/product.form', 'user_token=' . $this->session->data['user_token'] . '&master_id=' . $result['product_id'] . $url) : '')
 			] + $result;
@@ -726,6 +731,9 @@ class Product extends \Opencart\System\Engine\Controller {
 			$data['model'] = '';
 		}
 
+		// ELC: SKU (POS barcode)
+		$data['sku'] = !empty($product_info) ? trim((string)$product_info['sku']) : '';
+
 		// Product Identifiers
 		$this->load->model('catalog/identifier');
 
@@ -849,10 +857,12 @@ class Product extends \Opencart\System\Engine\Controller {
 		}
 
 		if (!empty($product_info)) {
-			$data['status'] = $product_info['status'];
+			$data['status'] = (int)$product_info['status'];
 		} else {
-			$data['status'] = true;
+			$data['status'] = 1;
 		}
+
+		$data['product_statuses'] = $this->getStatuses();
 
 		if (!empty($product_info)) {
 			$data['sort_order'] = $product_info['sort_order'];
@@ -1259,6 +1269,10 @@ class Product extends \Opencart\System\Engine\Controller {
 			$json['error']['model'] = $this->language->get('error_model');
 		}
 
+		if (isset($post_info['sku']) && !oc_validate_length(trim($post_info['sku']), 0, 64)) {
+			$json['error']['sku'] = $this->language->get('error_sku');
+		}
+
 		// Identifier
 		$this->load->model('catalog/identifier');
 
@@ -1286,8 +1300,16 @@ class Product extends \Opencart\System\Engine\Controller {
 		if ($post_info['product_seo_url']) {
 			$this->load->model('design/seo_url');
 
+			// ELC: keywords carried over from the old site contain characters such as ( ) that are refused
+			// here, which blocked every save of those products. A keyword that has not changed is left alone.
+			$product_seo_urls = $post_info['product_id'] ? $this->model_catalog_product->getSeoUrls((int)$post_info['product_id']) : [];
+
 			foreach ($post_info['product_seo_url'] as $store_id => $language) {
 				foreach ($language as $language_id => $keyword) {
+					if ($keyword !== '' && isset($product_seo_urls[$store_id][$language_id]) && $product_seo_urls[$store_id][$language_id] === $keyword) {
+						continue;
+					}
+
 					if (!oc_validate_length($keyword, 1, 64)) {
 						$json['error']['keyword_' . $store_id . '_' . $language_id] = $this->language->get('error_keyword');
 					}
@@ -1329,6 +1351,11 @@ class Product extends \Opencart\System\Engine\Controller {
 
 				// Variant products edit if master product is edited
 				$this->model_catalog_product->editVariants($post_info['product_id'], $post_info);
+			}
+
+			// ELC: SKU (POS barcode) belongs to this product only, so it is saved apart from the master / variant data
+			if (isset($post_info['sku'])) {
+				$this->model_catalog_product->editSku((int)($json['product_id'] ?? $post_info['product_id']), (string)$post_info['sku']);
 			}
 
 			$json['success'] = $this->language->get('text_success');
@@ -1405,6 +1432,23 @@ class Product extends \Opencart\System\Engine\Controller {
 
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));
+	}
+
+	/**
+	 * Get Statuses
+	 *
+	 * ELC: product statuses carried over from the old site. Only 1 (Enabled) is shown on the storefront.
+	 *
+	 * @return array<int, string>
+	 */
+	protected function getStatuses(): array {
+		return [
+			1 => $this->language->get('text_enabled'),
+			0 => $this->language->get('text_disabled'),
+			3 => $this->language->get('text_status_new'),
+			4 => $this->language->get('text_status_printed_cake'),
+			5 => $this->language->get('text_status_out_of_stock')
+		];
 	}
 
 	/**
