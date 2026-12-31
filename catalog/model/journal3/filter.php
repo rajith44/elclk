@@ -804,6 +804,9 @@ class ModelJournal3Filter extends Model {
 	}
 
 	public function getProducts($filter_data) {
+		// ELC: order a search by relevance unless the customer picked another order
+		$relevance = Arr::get($filter_data, 'filter_name') && in_array(Arr::get($filter_data, 'sort'), array(null, '', 'p.sort_order'));
+
 		if (Arr::get($filter_data, 'sort') === 'ps.price') {
 			$filter_data['sort'] = 'p.price';
 		} else if (!in_array(Arr::get($filter_data, 'sort'), self::SORT)) {
@@ -908,6 +911,19 @@ class ModelJournal3Filter extends Model {
 
 		$sql .= " ORDER BY ";
 
+		// ELC: in a search, products with every word in the name come before the ones matched by their tags
+		if ($relevance) {
+			$implode = array();
+
+			foreach ($this->getSearchWords($filter_data['filter_name']) as $variants) {
+				$implode[] = $this->getSearchLike(array('pd.name'), $variants);
+			}
+
+			if ($implode) {
+				$sql .= " (" . implode(" AND ", $implode) . ") DESC, ";
+			}
+		}
+
 		if ($this->journal3->get('filterOrderByStock')) {
 			$sql .= " in_stock desc, ";
 		}
@@ -950,6 +966,73 @@ class ModelJournal3Filter extends Model {
 		$sql .= $this->addFilters($filter_data);
 
 		return $this->db->query($sql)->row['total'];
+	}
+
+	/**
+	 * Get Search Words
+	 *
+	 * ELC: splits a search into words, each with the spellings that count as the same word, so
+	 * "cutters" finds "cutter", and "moulds" finds "mold". The columns are searched with LIKE
+	 * '%word%', so the singular also finds the plural.
+	 *
+	 * @param string $search
+	 *
+	 * @return array<int, array<int, string>>
+	 */
+	private function getSearchWords($search) {
+		$words = array();
+
+		foreach (preg_split('/\s+/', \Journal3\Utils\Str::utf8_strtolower(trim((string)$search)), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+			$variants = array($word);
+
+			if (preg_match('/^[a-z]{4,}$/', $word)) {
+				if (substr($word, -3) === 'ies' && strlen($word) > 4) {
+					// butterflies > butterfly, cookies > cookie
+					$variants = array(substr($word, 0, -3) . 'y', substr($word, 0, -1));
+				} elseif (preg_match('/(x|ch|sh|ss)es$/', $word)) {
+					// boxes > box
+					$variants = array(substr($word, 0, -2));
+				} elseif (substr($word, -1) === 's' && !preg_match('/(ss|us|is)$/', $word)) {
+					$variants = array(substr($word, 0, -1));
+				} elseif (preg_match('/[^aeiou]y$/', $word)) {
+					$variants[] = substr($word, 0, -1) . 'ies';
+				}
+			}
+
+			foreach ($variants as $variant) {
+				foreach (array('mould' => 'mold', 'colour' => 'color', 'silicone' => 'silicon') as $long => $short) {
+					if (strpos($variant, $long) !== false) {
+						$variants[] = str_replace($long, $short, $variant);
+					} elseif (strpos($variant, $short) !== false) {
+						$variants[] = str_replace($short, $long, $variant);
+					}
+				}
+			}
+
+			$words[] = array_values(array_unique($variants));
+		}
+
+		return $words;
+	}
+
+	/**
+	 * Get Search Like
+	 *
+	 * @param array<int, string> $columns
+	 * @param array<int, string> $variants
+	 *
+	 * @return string
+	 */
+	private function getSearchLike($columns, $variants) {
+		$implode = array();
+
+		foreach ($columns as $column) {
+			foreach ($variants as $variant) {
+				$implode[] = $column . " LIKE '%" . $this->db->escape($variant) . "%'";
+			}
+		}
+
+		return "(" . implode(" OR ", $implode) . ")";
 	}
 
 	private function addFilters($filter_data, $query = null) {
@@ -1050,42 +1133,34 @@ class ModelJournal3Filter extends Model {
 		if (Arr::get($filter_data, 'filter_name') || Arr::get($filter_data, 'filter_tag')) {
 			$sql .= " AND (";
 
-			if (isset($filter_data['filter_name']) && strlen($filter_data['filter_name']) > 0) {
+			// ELC: every word has to be in the name or the tags, in singular or plural (see getSearchWords)
+			$has_name = isset($filter_data['filter_name']) && strlen($filter_data['filter_name']) > 0;
+			$has_tag = !empty($filter_data['filter_tag']);
+
+			if ($has_name) {
 				$implode = array();
 
-				$words = explode(' ', trim(preg_replace('/\s\s+/', ' ', $filter_data['filter_name'])));
+				$columns = $has_tag && $filter_data['filter_tag'] === $filter_data['filter_name'] ? array('pd.name', 'pd.tag') : array('pd.name');
 
-				foreach ($words as $word) {
-					$implode[] = " pd.name LIKE '%" . $this->db->escape($word) . "%'";
+				foreach ($this->getSearchWords($filter_data['filter_name']) as $variants) {
+					$implode[] = $this->getSearchLike($columns, $variants);
 				}
 
-				if ($implode) {
-					$sql .= " " . implode(" AND ", $implode) . "";
-				}
+				$sql .= $implode ? " (" . implode(" AND ", $implode) . ")" : " 0";
 
-				if (isset($filter_data['description']) && $filter_data['description'] == 1) {
-					$sql .= " OR pd.description LIKE '%" . $this->db->escape($filter_data['filter_name']) . "%'";
-				} else if (isset($filter_data['filter_description']) && $filter_data['filter_description']) {
+				if ((isset($filter_data['description']) && $filter_data['description'] == 1) || !empty($filter_data['filter_description'])) {
 					$sql .= " OR pd.description LIKE '%" . $this->db->escape($filter_data['filter_name']) . "%'";
 				}
 			}
 
-			if ((isset($filter_data['filter_name']) && strlen($filter_data['filter_name']) > 0) && (isset($filter_data['filter_tag']) && !empty($filter_data['filter_tag']))) {
-				$sql .= " OR ";
-			}
-
-			if (!empty($filter_data['filter_tag'])) {
+			if ($has_tag && (!$has_name || $filter_data['filter_tag'] !== $filter_data['filter_name'])) {
 				$implode = array();
 
-				$words = explode(' ', trim(preg_replace('/\s+/', ' ', $filter_data['filter_tag'])));
-
-				foreach ($words as $word) {
-					$implode[] = "pd.tag LIKE '%" . $this->db->escape($word) . "%'";
+				foreach ($this->getSearchWords($filter_data['filter_tag']) as $variants) {
+					$implode[] = $this->getSearchLike(array('pd.tag'), $variants);
 				}
 
-				if ($implode) {
-					$sql .= " " . implode(" AND ", $implode) . "";
-				}
+				$sql .= ($has_name ? " OR" : "") . ($implode ? " (" . implode(" AND ", $implode) . ")" : " 0");
 			}
 
 			if (isset($filter_data['filter_name']) && strlen($filter_data['filter_name']) > 0) {
