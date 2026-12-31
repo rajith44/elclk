@@ -1304,6 +1304,15 @@ class Product extends \Opencart\System\Engine\Controller {
 			// here, which blocked every save of those products. A keyword that has not changed is left alone.
 			$product_seo_urls = $post_info['product_id'] ? $this->model_catalog_product->getSeoUrls((int)$post_info['product_id']) : [];
 
+			// ELC: a blank keyword is created from the product name
+			foreach ($post_info['product_seo_url'] as $store_id => $language) {
+				foreach ($language as $language_id => $keyword) {
+					if (trim($keyword) === '' && !empty($post_info['product_description'][$language_id]['name'])) {
+						$post_info['product_seo_url'][$store_id][$language_id] = $this->createKeyword($post_info['product_description'][$language_id]['name'], (int)$store_id, (int)$language_id, (int)$post_info['product_id'], $post_info['product_seo_url'][$store_id]);
+					}
+				}
+			}
+
 			foreach ($post_info['product_seo_url'] as $store_id => $language) {
 				foreach ($language as $language_id => $keyword) {
 					if ($keyword !== '' && isset($product_seo_urls[$store_id][$language_id]) && $product_seo_urls[$store_id][$language_id] === $keyword) {
@@ -1432,6 +1441,56 @@ class Product extends \Opencart\System\Engine\Controller {
 
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));
+	}
+
+	/**
+	 * Create Keyword
+	 *
+	 * ELC: makes a unique SEO keyword from a product name, e.g. "Cake Lifter & Smoother" becomes
+	 * cake-lifter-smoother, or cake-lifter-smoother-2 when that one is taken.
+	 *
+	 * @param string             $name
+	 * @param int                $store_id
+	 * @param int                $language_id
+	 * @param int                $product_id  0 for a new product
+	 * @param array<int, string> $keywords    keywords of the other languages in the same store
+	 *
+	 * @return string
+	 */
+	protected function createKeyword(string $name, int $store_id, int $language_id, int $product_id, array $keywords): string {
+		$name = strtolower(html_entity_decode($name, ENT_QUOTES, 'UTF-8'));
+
+		$slug = trim(preg_replace('/[^a-z0-9]+/', '-', $name), '-');
+
+		// Leave room for a number within the 64 character limit, without cutting a word in half
+		if (strlen($slug) > 60) {
+			$slug = substr($slug, 0, 61);
+			$slug = trim(substr($slug, 0, strrpos($slug, '-') ?: 60), '-');
+		}
+
+		if ($slug === '') {
+			$slug = 'product';
+		}
+
+		unset($keywords[$language_id]);
+
+		$this->load->model('design/seo_url');
+
+		$keyword = $slug;
+
+		for ($i = 2; $i < 1000; $i++) {
+			$seo_url_info = $this->model_design_seo_url->getSeoUrlByKeyword($keyword, $store_id);
+
+			$taken = $seo_url_info && ($seo_url_info['key'] != 'product_id' || !$product_id || $seo_url_info['value'] != $product_id);
+
+			if (!$taken && !in_array($keyword, $keywords)) {
+				break;
+			}
+
+			$keyword = $slug . '-' . $i;
+		}
+
+		return $keyword;
 	}
 
 	/**
